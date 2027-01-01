@@ -77,7 +77,7 @@ a{color:#9cf}
 #teleprompter:fullscreen .fala{font-size:52px}
 </style></head><body><main>
 <p style="text-align:right"><button id="langBtn" onclick="toggleLang()">Português</button></p>
-<p><a id="appDownload" href="https://github.com/gazzire/gitAtas/releases" style="display:block;text-align:center;background:#111;color:#fff;font-size:26px;font-weight:800;padding:22px;border-radius:16px;text-decoration:none;border:2px solid #fff">⬇ DOWNLOAD gitAtas</a></p>
+<p><a id="appDownload" href="https://github.com/gazzire/gitAtas/archive/refs/heads/main.zip" style="display:block;text-align:center;background:#111;color:#fff;font-size:26px;font-weight:800;padding:22px;border-radius:16px;text-decoration:none;border:2px solid #fff">⬇ DOWNLOAD gitAtas</a></p>
 <h1>gitAtas</h1><p class="sub" id="slogan">Every phone is a microphone. The computer is the minutes.</p>
 
 <section class="card"><h2>Reuniões anteriores</h2><div id="history">Carregando...</div></section>
@@ -203,7 +203,7 @@ button{font-size:22px;padding:22px;border-radius:16px;border:0;width:100%;margin
 .alt{background:#333;color:#eee}.small{color:#aaa}
 </style></head><body>
 <p style="text-align:right"><button class="alt" style="width:auto;padding:8px 14px;font-size:15px" onclick="toggleLang()">Português</button></p>
-<p><a id="appDownload" href="https://github.com/gazzire/gitAtas/releases" style="display:block;text-align:center;background:#111;color:#fff;font-size:26px;font-weight:800;padding:22px;border-radius:16px;text-decoration:none;border:2px solid #fff">⬇ DOWNLOAD gitAtas</a></p>
+<p><a id="appDownload" href="https://github.com/gazzire/gitAtas/archive/refs/heads/main.zip" style="display:block;text-align:center;background:#111;color:#fff;font-size:26px;font-weight:800;padding:22px;border-radius:16px;text-decoration:none;border:2px solid #fff">⬇ DOWNLOAD gitAtas</a></p>
 <h1>gitAtas</h1><p id="who">Loading...</p>
 <p class="small">Esta reunião será gravada para montar a ata. Ao gravar, você confirma o aviso.</p>
 <button id="rec" onclick="toggle()">● GRAVAR</button>

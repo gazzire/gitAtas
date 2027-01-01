@@ -1,6 +1,6 @@
 # gitAtas
 
-## [⬇ DOWNLOAD gitAtas](https://github.com/gazzire/gitAtas/releases)
+## [⬇ DOWNLOAD gitAtas](https://github.com/gazzire/gitAtas/archive/refs/heads/main.zip)
 
 One button: Windows EXE, Android APK and iPhone app are published in
 Releases. Until the installers land there, the working core is in this
