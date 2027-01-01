@@ -1,0 +1,107 @@
+package com.gazire.gitatas;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.View;
+import android.webkit.PermissionRequest;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+/** gitAtas Android: cada celular um microfone.
+ *  Abre o gravador do computador da reuniao, identificado pelo QR pessoal.
+ *  Link do QR: gitatas://abrir?url=https://computador:8765/p/TOKEN
+ *  ou digite o endereco do computador na primeira tela. */
+public class MainActivity extends Activity {
+    private WebView web;
+
+    @Override
+    protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{
+                    Manifest.permission.RECORD_AUDIO,
+                    Manifest.permission.CAMERA}, 1);
+        }
+        String url = null;
+        Uri data = getIntent() != null ? getIntent().getData() : null;
+        if (data != null && data.getQueryParameter("url") != null) {
+            url = data.getQueryParameter("url");
+        }
+        SharedPreferences prefs = getSharedPreferences("gitatas", MODE_PRIVATE);
+        if (url == null) url = prefs.getString("url", null);
+        if (url != null && !url.isEmpty()) {
+            openRecorder(url);
+        } else {
+            showEntry(prefs);
+        }
+    }
+
+    private void showEntry(final SharedPreferences prefs) {
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(48, 96, 48, 48);
+        TextView title = new TextView(this);
+        title.setText("gitAtas");
+        title.setTextSize(40);
+        root.addView(title);
+        TextView sub = new TextView(this);
+        sub.setText("Every phone is a microphone.\nScan your personal QR, or paste the meeting link.");
+        sub.setTextSize(17);
+        root.addView(sub);
+        final EditText input = new EditText(this);
+        input.setHint("https://computer:8765/p/your-token");
+        root.addView(input);
+        Button go = new Button(this);
+        go.setText("OPEN RECORDER");
+        go.setTextSize(20);
+        go.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                String url = input.getText().toString().trim();
+                if (!url.isEmpty()) {
+                    prefs.edit().putString("url", url).apply();
+                    openRecorder(url);
+                }
+            }
+        });
+        root.addView(go);
+        setContentView(root);
+    }
+
+    private void openRecorder(String url) {
+        web = new WebView(this);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        web.setWebViewClient(new WebViewClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onPermissionRequest(final PermissionRequest request) {
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        request.grant(request.getResources());
+                    }
+                });
+            }
+        });
+        setContentView(web);
+        web.loadUrl(url);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (web != null && web.canGoBack()) web.goBack();
+        else super.onBackPressed();
+    }
+}
