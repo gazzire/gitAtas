@@ -20,7 +20,7 @@ jobs:
       - name: Fabricar gitAtas.exe
         run: |
           pip install pyinstaller
-          pyinstaller --onefile --name gitAtas gitatas.py
+          pyinstaller --onefile --name gitAtas --icon gitatas.ico gitatas.py
       - uses: actions/upload-artifact@v4
         with:
           name: gitAtas-windows
@@ -37,6 +37,8 @@ jobs:
           java-version: "17"
       - name: Fabricar gitAtas.apk
         run: bash android/build-apk.sh
+      - name: Testes
+        run: python3 -m unittest discover testes
       - uses: actions/upload-artifact@v4
         with:
           name: gitAtas-android

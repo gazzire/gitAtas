@@ -15,8 +15,9 @@ javac -source 8 -target 8 -bootclasspath "$ANDROID_JAR" \
   -d build/classes src/com/gazire/gitatas/MainActivity.java
 "$BUILD_TOOLS/d8" --lib "$ANDROID_JAR" --output build/dex \
   $(find build/classes -name '*.class')
+"$BUILD_TOOLS/aapt2" compile --dir res -o build/res.zip
 "$BUILD_TOOLS/aapt2" link -o build/gitAtas-unsigned.apk \
-  -I "$ANDROID_JAR" --manifest AndroidManifest.xml \
+  -I "$ANDROID_JAR" --manifest AndroidManifest.xml build/res.zip \
   --min-sdk-version 26 --target-sdk-version 34
 cd build/dex && zip -q ../gitAtas-unsigned.apk classes.dex && cd ../..
 "$BUILD_TOOLS/zipalign" -f 4 build/gitAtas-unsigned.apk build/gitAtas-aligned.apk

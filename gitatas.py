@@ -15,7 +15,9 @@ import os
 import secrets
 import ssl
 import subprocess
+import smtplib
 import threading
+from email.message import EmailMessage
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs, unquote
@@ -103,6 +105,7 @@ a{color:#9cf}
 <input id="ataDeadline" placeholder="Prazo">
 <button onclick="addAta()">Adicionar</button></div>
 <p><a id="bigDownload" href="#" style="display:block;text-align:center;background:#d33;color:#fff;font-size:26px;font-weight:800;padding:22px;border-radius:16px;text-decoration:none">⬇ DOWNLOAD THE MINUTES</a></p>
+<p><button onclick="sendAta()" style="width:100%;padding:16px;font-size:18px">✉ Enviar ata e tarefas por e-mail</button></p>
 <p id="exports"></p>
 </section>
 <script>
@@ -162,7 +165,7 @@ async function createMeeting(){
  document.getElementById('mTitle').textContent=m.title;
  renderQrs(m);
  document.getElementById('exports').innerHTML=
-  '<a href="/api/export/'+meetingId+'.md">Baixar ata (texto)</a> | '+
+  '<a href="/api/export/'+meetingId+'.pdf">Baixar ata (PDF)</a> | <a href="/api/export/'+meetingId+'.md">Baixar ata (texto)</a> | '+
   '<a href="/api/export/'+meetingId+'.doc">Baixar ata (Word)</a>';
  poll();setInterval(poll,2000);
 }
@@ -185,6 +188,8 @@ async function poll(){
  document.getElementById('ata').innerHTML=m.ata.map(a=>
   '<div class="item"><b>'+a.type+'</b>: '+a.text+(a.owner?' | '+a.owner:'')+(a.deadline?' | prazo '+a.deadline:'')+'</div>').join('')||'<p class="sub">Nenhum item ainda.</p>';
 }
+async function sendAta(){const r=await (await fetch('/api/send/'+meetingId,{method:'POST'})).json();
+ alert(r.ok?'Ata enviada para: '+r.enviados.join(', '):'Não enviou: '+r.erro);}
 async function addAta(){
  await fetch('/api/ata/'+meetingId,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
   type:document.getElementById('ataType').value,text:document.getElementById('ataText').value,
@@ -210,6 +215,8 @@ button{font-size:22px;padding:22px;border-radius:16px;border:0;width:100%;margin
 <button class="alt" onclick="decision()">Isso foi decisão</button>
 <button class="alt" onclick="mute()">Silenciar / voltar</button>
 <button class="alt" onclick="confirmAta()">Confirmar a ata</button>
+<button class="alt" onclick="scanQr()">Ler QR pessoal</button>
+<video id="cam" style="width:100%;display:none;border-radius:14px" playsinline></video>
 <p id="status" class="small"></p>
 <h2 id="liveTitle">Live transcription for everyone</h2>
 <div id="live" style="text-align:left;background:#000;border-radius:14px;padding:18px;min-height:180px;max-height:45vh;overflow-y:auto"></div>
@@ -259,6 +266,16 @@ async function pollLive(){
   el.scrollTop=el.scrollHeight;}catch(e){}
 }
 setInterval(pollLive,1500);pollLive();
+async function scanQr(){
+ if(!('BarcodeDetector' in window)){status('Este navegador não lê QR. Use a câmera do celular.');return}
+ const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+ const video=document.getElementById('cam');video.style.display='block';video.srcObject=stream;await video.play();
+ const detector=new BarcodeDetector({formats:['qr_code']});
+ const tick=async()=>{const codes=await detector.detect(video).catch(()=>[]);
+  if(codes.length){stream.getTracks().forEach(t=>t.stop());location.href=codes[0].rawValue;return}
+  requestAnimationFrame(tick)};
+ tick();
+}
 function decision(){fetch('/api/event/'+token,{method:'POST',headers:{'Content-Type':'application/json'},
  body:JSON.stringify({type:'decision'})});status('Decisão marcada neste ponto da reunião.')}
 function mute(){if(!stream)return;muted=!muted;stream.getAudioTracks().forEach(t=>t.enabled=!muted);
@@ -324,6 +341,8 @@ class Handler(BaseHTTPRequestHandler):
             if not meeting:
                 return self.send_body({"erro": "reunião não encontrada"}, code=404)
             text = export_text(meeting)
+            if ext == "pdf":
+                return self.send_body(make_pdf(text), "application/pdf")
             if ext == "doc":
                 html = "<html><head><meta charset='utf-8'></head><body><pre>" + \
                        text.replace("&", "&amp;").replace("<", "&lt;") + "</pre></body></html>"
@@ -417,6 +436,15 @@ class Handler(BaseHTTPRequestHandler):
                         p["confirmed"] = None
                 save_state(STATE)
             return self.send_body(meeting)
+        if path.startswith("/api/send/"):
+            mid = path.split("/")[-1]
+            meeting = STATE["meetings"].get(mid)
+            if not meeting:
+                return self.send_body({"erro": "reunião não encontrada"}, code=404)
+            try:
+                return self.send_body(send_ata_email(meeting))
+            except Exception as e:
+                return self.send_body({"ok": False, "erro": str(e)}, code=502)
         if path.startswith("/api/ata/"):
             mid = path.split("/")[-1]
             data = self.read_json()
@@ -432,6 +460,78 @@ class Handler(BaseHTTPRequestHandler):
                 save_state(STATE)
             return self.send_body({"ok": True})
         return self.send_body({"erro": "não encontrado"}, code=404)
+
+
+def make_pdf(text):
+    """PDF simples, texto puro, sem dependencia."""
+    lines = []
+    for raw in text.splitlines():
+        while len(raw) > 95:
+            lines.append(raw[:95]); raw = raw[95:]
+        lines.append(raw)
+    pages = [lines[i:i+48] for i in range(0, max(len(lines), 1), 48)]
+    objects = []
+    def esc(s):
+        return s.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+    content_ids = []
+    for page in pages:
+        stream = "BT /F1 11 Tf 48 792 Td 15 TL " + " ".join(
+            f"({esc(line.encode('latin-1', 'replace').decode('latin-1'))}) Tj T*"
+            for line in page) + " ET"
+        objects.append(stream.encode("latin-1", "replace"))
+        content_ids.append(len(objects) + 2)
+    kids = " ".join(f"{i+3} 0 R" for i in range(len(pages)))
+    objs = [b"<< /Type /Catalog /Pages 2 0 R >>",
+            f"<< /Type /Pages /Kids [{kids}] /Count {len(pages)} >>".encode()]
+    for i, stream in enumerate(objects):
+        objs.append(f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] "
+                    f"/Contents {content_ids[i]} 0 R "
+                    f"/Resources << /Font << /F1 << /Type /Font /Subtype /Type1 "
+                    f"/BaseFont /Helvetica >> >> >> >>".encode())
+    for stream in objects:
+        objs.append(b"<< /Length " + str(len(stream)).encode() +
+                    b" >>\nstream\n" + stream + b"\nendstream")
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for i, obj in enumerate(objs, 1):
+        offsets.append(len(out))
+        out += f"{i} 0 obj\n".encode() + obj + b"\nendobj\n"
+    xref = len(out)
+    out += f"xref\n0 {len(objs)+1}\n0000000000 65535 f \n".encode()
+    for off in offsets:
+        out += f"{off:010d} 00000 n \n".encode()
+    out += (f"trailer\n<< /Size {len(objs)+1} /Root 1 0 R >>\n"
+            f"startxref\n{xref}\n%%EOF\n").encode()
+    return bytes(out)
+
+
+def send_ata_email(meeting):
+    """Envia a ata por e-mail se SMTP estiver configurado no ambiente:
+    GITATAS_SMTP, GITATAS_SMTP_PORT, GITATAS_SMTP_USER, GITATAS_SMTP_PASS,
+    GITATAS_FROM. Sem configuracao, devolve o motivo, sem fingir envio."""
+    host = os.environ.get("GITATAS_SMTP")
+    if not host:
+        return {"ok": False, "erro": "SMTP nao configurado"}
+    text = export_text(meeting)
+    sent = []
+    with smtplib.SMTP(host, int(os.environ.get("GITATAS_SMTP_PORT", "587"))) as smtp:
+        smtp.starttls()
+        user = os.environ.get("GITATAS_SMTP_USER")
+        if user:
+            smtp.login(user, os.environ.get("GITATAS_SMTP_PASS", ""))
+        for p in meeting["participants"]:
+            if not p["email"]:
+                continue
+            msg = EmailMessage()
+            msg["Subject"] = "Ata: " + meeting["title"]
+            msg["From"] = os.environ.get("GITATAS_FROM", user or "gitatas@localhost")
+            msg["To"] = p["email"]
+            msg.set_content(text)
+            msg.add_attachment(make_pdf(text), maintype="application",
+                               subtype="pdf", filename="ata.pdf")
+            smtp.send_message(msg)
+            sent.append(p["email"])
+    return {"ok": True, "enviados": sent}
 
 
 def auto_ata(meeting, who, text):
