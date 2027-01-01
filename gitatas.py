@@ -56,7 +56,7 @@ def find_participant(token):
 
 
 PANEL = r"""<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="/manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="gitAtas"><link rel="apple-touch-icon" href="/icon.svg"><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js');</script>
 <title>gitAtas</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
@@ -199,7 +199,7 @@ async function addAta(){
 </script></main></body></html>"""
 
 PHONE = r"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="/manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="gitAtas"><link rel="apple-touch-icon" href="/icon.svg"><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js');</script>
 <title>gitAtas | gravador</title>
 <style>
 body{font-family:system-ui,sans-serif;margin:0;background:#111;color:#eee;text-align:center;padding:24px}
@@ -315,6 +315,24 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_body({"erro": "QR inválido"}, code=404)
             return self.send_body({"name": p["name"], "surname": p["surname"],
                                    "email": p["email"], "meeting": meeting["title"]})
+        if path == "/manifest.webmanifest":
+            return self.send_body(json.dumps({
+                "name": "gitAtas", "short_name": "gitAtas",
+                "start_url": "/", "display": "standalone",
+                "background_color": "#ffffff", "theme_color": "#111111",
+                "icons": [{"src": "/icon.svg", "sizes": "any",
+                           "type": "image/svg+xml"}]}),
+                "application/manifest+json")
+        if path == "/icon.svg":
+            return self.send_body(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
+                '<rect width="100" height="100" rx="20" fill="#111"/>'
+                '<circle cx="50" cy="50" r="26" fill="#d33"/></svg>',
+                "image/svg+xml")
+        if path == "/sw.js":
+            return self.send_body(
+                "self.addEventListener('fetch',e=>{e.respondWith(fetch(e.request))});",
+                "application/javascript")
         if path == "/api/meetings":
             return self.send_body(sorted(STATE["meetings"].values(),
                                          key=lambda m: -m["created"]))
