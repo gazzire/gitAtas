@@ -14,6 +14,12 @@ class Fabrica(unittest.TestCase):
             self.assertIn(arquivo, fabrica)
             self.assertTrue(os.path.isfile(os.path.join(RAIZ, arquivo)), arquivo)
 
+    def test_botoes_do_readme_baixam_o_que_a_fabrica_publica(self):
+        with open(os.path.join(RAIZ, "README.md"), encoding="utf-8") as f:
+            leiame = f.read()
+        for nome in ("gitAtas.exe", "gitAtas.apk"):
+            self.assertIn("/releases/latest/download/" + nome, leiame)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,10 +1,13 @@
 # gitAtas
 
-## [⬇ DOWNLOAD gitAtas](https://github.com/gazzire/gitAtas/archive/refs/heads/main.zip)
+## [⬇ DOWNLOAD Windows (gitAtas.exe)](https://github.com/gazzire/gitAtas/releases/latest/download/gitAtas.exe)
 
-One button downloads the working package now. Windows EXE, Android APK
-and iPhone app are being finalized and will replace this package in the
-same button.
+## [⬇ DOWNLOAD Android (gitAtas.apk)](https://github.com/gazzire/gitAtas/releases/latest/download/gitAtas.apk)
+
+Windows: run `gitAtas.exe`, then open http://localhost:8765. The Android
+APK is still in progress: on the phone, open your personal QR in the
+browser. iPhone: also by the QR, no app yet.
+[Source code (zip)](https://github.com/gazzire/gitAtas/archive/refs/heads/main.zip)
 
 **Cada celular é um microfone. O computador é a ata.**
 
