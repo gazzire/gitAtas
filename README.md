@@ -52,9 +52,32 @@ Funciona em reunião presencial, remota ou mista, com uma ata só.
 - QR pessoal vale só para aquela reunião e pode ser cancelado e regerado.
 - Português do Brasil como língua principal, com inglês.
 
-## Estado
+## Como rodar
 
-Em construção, em pedaços reais.
+Requer só Python 3, sem instalar nada:
+
+```
+python3 gitatas.py
+```
+
+Abra `http://localhost:8765` no computador, crie a reunião, cadastre os
+participantes e mostre o QR pessoal de cada um.
+
+Para o microfone do celular funcionar na rede Wi-Fi, rode com https:
+
+```
+python3 gitatas.py --https
+```
+
+O certificado é próprio, gerado na primeira vez. O celular mostra um aviso
+de segurança na primeira entrada: avance para continuar. Os dados ficam na
+pasta `gitatas-dados`, ao lado do programa.
+
+A transcrição ao vivo usa o reconhecimento de voz do navegador do celular,
+quando ele oferece. O áudio em pedaços é sempre gravado e guardado no
+computador, com ou sem transcrição. Frase com "fica decidido" vira decisão
+na ata e frase com "eu faço" vira tarefa do dono da voz. Itens também podem
+ser adicionados à mão no painel. A ata exporta em texto e Word.
 
 ---
 

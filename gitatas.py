@@ -1,0 +1,381 @@
+#!/usr/bin/env python3
+"""gitAtas: cada celular um microfone, o computador a ata.
+
+Uso:
+    python3 gitatas.py            # http://localhost:8765
+    python3 gitatas.py --https    # https com certificado proprio (microfone no celular)
+
+Sem dependencias: so a biblioteca padrao do Python 3.
+Os dados ficam na pasta gitatas-dados, ao lado deste arquivo.
+"""
+import argparse
+import json
+import mimetypes
+import os
+import secrets
+import ssl
+import subprocess
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlparse, parse_qs, unquote
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+DATA = os.path.join(BASE, "gitatas-dados")
+STATE_FILE = os.path.join(DATA, "estado.json")
+LOCK = threading.Lock()
+
+
+def load_state():
+    if os.path.exists(STATE_FILE):
+        with open(STATE_FILE, encoding="utf-8") as f:
+            return json.load(f)
+    return {"meetings": {}}
+
+
+def save_state(state):
+    os.makedirs(DATA, exist_ok=True)
+    tmp = STATE_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(state, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, STATE_FILE)
+
+
+STATE = load_state()
+
+
+def find_participant(token):
+    for mid, meeting in STATE["meetings"].items():
+        for p in meeting["participants"]:
+            if p["token"] == token:
+                return mid, meeting, p
+    return None, None, None
+
+
+PANEL = r"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>gitAtas</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;background:#111;color:#eee}
+main{max-width:980px;margin:auto;padding:20px}
+h1{font-size:28px} .sub{color:#aaa}
+.card{background:#1c1c1c;border:1px solid #333;border-radius:14px;padding:16px;margin:14px 0}
+input,select,button{font-size:16px;padding:10px;border-radius:9px;border:1px solid #444;background:#222;color:#eee}
+button{background:#e8e8e8;color:#111;font-weight:700;cursor:pointer}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
+.qr{display:inline-block;background:#fff;padding:10px;border-radius:10px;margin:8px 8px 8px 0;text-align:center;color:#111}
+.qr div{margin:auto}.small{font-size:13px;color:#aaa;word-break:break-all}
+.item{border-left:4px solid #888;padding:6px 10px;margin:8px 0;background:#181818}
+a{color:#9cf}
+</style></head><body><main>
+<h1>gitAtas</h1><p class="sub">Cada celular é um microfone. O computador é a ata.</p>
+
+<section class="card"><h2>Nova reunião</h2>
+<input id="title" placeholder="Título da reunião" style="width:100%;box-sizing:border-box">
+<div id="people"></div>
+<p><button onclick="addPerson()">+ participante</button>
+<button onclick="createMeeting()">Criar reunião e gerar QR pessoais</button></p>
+</section>
+
+<section class="card" id="meetingCard" style="display:none">
+<h2 id="mTitle"></h2><div id="qrs"></div>
+<h3>Participantes ao vivo</h3><div id="live"></div>
+<h3>Transcrição</h3><div id="transcript"></div>
+<h3>Ata</h3><div id="ata"></div>
+<div class="row">
+<select id="ataType"><option value="decisao">Decisão</option><option value="tarefa">Tarefa</option><option value="ponto">Ponto em aberto</option></select>
+<input id="ataText" placeholder="Texto do item">
+<input id="ataOwner" placeholder="Responsável">
+<input id="ataDeadline" placeholder="Prazo">
+<button onclick="addAta()">Adicionar</button></div>
+<p id="exports"></p>
+</section>
+<script>
+let meetingId=null;
+function addPerson(){
+ const d=document.createElement('div');d.className='row';d.style.marginTop='8px';
+ d.innerHTML='<input class="pn" placeholder="Nome"><input class="ps" placeholder="Sobrenome"><input class="pe" placeholder="E-mail">';
+ document.getElementById('people').appendChild(d);
+}
+addPerson();addPerson();
+async function createMeeting(){
+ const people=[...document.querySelectorAll('#people .row')].map(r=>({
+  name:r.querySelector('.pn').value.trim(),surname:r.querySelector('.ps').value.trim(),email:r.querySelector('.pe').value.trim()
+ })).filter(p=>p.name);
+ const r=await fetch('/api/meetings',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({title:document.getElementById('title').value||'Reunião',participants:people})});
+ const m=await r.json();meetingId=m.id;
+ document.getElementById('meetingCard').style.display='block';
+ document.getElementById('mTitle').textContent=m.title;
+ const q=document.getElementById('qrs');q.innerHTML='';
+ m.participants.forEach(p=>{
+  const url=location.origin+'/p/'+p.token;
+  const box=document.createElement('div');box.className='qr';
+  box.innerHTML='<div></div><b>'+p.name+' '+p.surname+'</b><br><span class="small">'+p.email+'</span><br><a href="'+url+'">abrir gravador</a>';
+  q.appendChild(box);new QRCode(box.querySelector('div'),{text:url,width:150,height:150});
+ });
+ document.getElementById('exports').innerHTML=
+  '<a href="/api/export/'+meetingId+'.md">Baixar ata (texto)</a> | '+
+  '<a href="/api/export/'+meetingId+'.doc">Baixar ata (Word)</a>';
+ poll();setInterval(poll,2000);
+}
+async function poll(){
+ if(!meetingId)return;
+ const m=await (await fetch('/api/meetings/'+meetingId)).json();
+ document.getElementById('live').innerHTML=m.participants.map(p=>
+  '<div class="item"><b>'+p.name+' '+p.surname+'</b> | pedaços recebidos: '+p.chunks+
+  (p.last_seen?' | último sinal: '+new Date(p.last_seen*1000).toLocaleTimeString():' | ainda não entrou')+'</div>').join('');
+ document.getElementById('transcript').innerHTML=m.transcript.map(t=>
+  '<div class="item"><b>'+t.who+'</b> <span class="small">'+new Date(t.at*1000).toLocaleTimeString()+'</span><br>'+t.text+'</div>').join('')||'<p class="sub">Aguardando falas.</p>';
+ document.getElementById('ata').innerHTML=m.ata.map(a=>
+  '<div class="item"><b>'+a.type+'</b>: '+a.text+(a.owner?' | '+a.owner:'')+(a.deadline?' | prazo '+a.deadline:'')+'</div>').join('')||'<p class="sub">Nenhum item ainda.</p>';
+}
+async function addAta(){
+ await fetch('/api/ata/'+meetingId,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+  type:document.getElementById('ataType').value,text:document.getElementById('ataText').value,
+  owner:document.getElementById('ataOwner').value,deadline:document.getElementById('ataDeadline').value})});
+ document.getElementById('ataText').value='';poll();
+}
+</script></main></body></html>"""
+
+PHONE = r"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>gitAtas | gravador</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;background:#111;color:#eee;text-align:center;padding:24px}
+button{font-size:22px;padding:22px;border-radius:16px;border:0;width:100%;margin:10px 0;font-weight:800}
+#rec{background:#d33;color:#fff}#rec.on{background:#282}
+.alt{background:#333;color:#eee}.small{color:#aaa}
+</style></head><body>
+<h1>gitAtas</h1><p id="who">Carregando...</p>
+<p class="small">Esta reunião será gravada para montar a ata. Ao gravar, você confirma o aviso.</p>
+<button id="rec" onclick="toggle()">● GRAVAR</button>
+<button class="alt" onclick="decision()">Isso foi decisão</button>
+<button class="alt" onclick="mute()">Silenciar / voltar</button>
+<p id="status" class="small"></p>
+<script>
+const token=location.pathname.split('/').pop();
+let stream=null,recorder=null,seq=0,queue=[],muted=false,recognition=null;
+fetch('/api/who/'+token).then(r=>r.json()).then(p=>{
+ document.getElementById('who').textContent=p.name+' '+p.surname+' | '+p.meeting;
+});
+function status(t){document.getElementById('status').textContent=t}
+async function sendChunk(blob,n){
+ try{
+  const r=await fetch('/api/chunk/'+token+'?seq='+n,{method:'POST',body:blob});
+  if(!r.ok)throw 0;status('Gravando e enviando. Pedaço '+n+' confirmado.');
+ }catch(e){queue.push([blob,n]);status('Sem rede: guardando no celular, envio quando voltar.')}
+}
+setInterval(async()=>{const q=queue;queue=[];for(const [b,n] of q)await sendChunk(b,n)},5000);
+async function toggle(){
+ const btn=document.getElementById('rec');
+ if(recorder&&recorder.state==='recording'){recorder.stop();btn.textContent='● GRAVAR';btn.classList.remove('on');
+  if(recognition)recognition.stop();status('Gravação encerrada neste celular.');return}
+ stream=await navigator.mediaDevices.getUserMedia({audio:true});
+ recorder=new MediaRecorder(stream);
+ recorder.ondataavailable=e=>{if(e.data.size)sendChunk(e.data,++seq)};
+ recorder.start(5000);
+ btn.textContent='■ ENCERRAR';btn.classList.add('on');status('Gravando. Pode apagar a tela e deixar o celular na mesa.');
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(SR){recognition=new SR();recognition.lang='pt-BR';recognition.continuous=true;recognition.interimResults=false;
+  recognition.onresult=e=>{const t=e.results[e.results.length-1][0].transcript;
+   fetch('/api/event/'+token,{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({type:'transcript',text:t})})};
+  recognition.onend=()=>{if(recorder&&recorder.state==='recording')try{recognition.start()}catch(e){}};
+  try{recognition.start()}catch(e){}}
+}
+function decision(){fetch('/api/event/'+token,{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({type:'decision'})});status('Decisão marcada neste ponto da reunião.')}
+function mute(){if(!stream)return;muted=!muted;stream.getAudioTracks().forEach(t=>t.enabled=!muted);
+ status(muted?'Silenciado.':'Microfone aberto.')}
+</script></body></html>"""
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def send_body(self, body, ctype="application/json", code=200):
+        if isinstance(body, (dict, list)):
+            body = json.dumps(body, ensure_ascii=False).encode()
+        elif isinstance(body, str):
+            body = body.encode()
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def read_json(self):
+        n = int(self.headers.get("Content-Length", 0))
+        return json.loads(self.rfile.read(n) or b"{}")
+
+    def do_GET(self):
+        path = urlparse(self.path).path
+        if path == "/":
+            return self.send_body(PANEL, "text/html; charset=utf-8")
+        if path.startswith("/p/"):
+            return self.send_body(PHONE, "text/html; charset=utf-8")
+        if path.startswith("/api/who/"):
+            token = unquote(path.split("/")[-1])
+            _, meeting, p = find_participant(token)
+            if not p:
+                return self.send_body({"erro": "QR inválido"}, code=404)
+            return self.send_body({"name": p["name"], "surname": p["surname"],
+                                   "email": p["email"], "meeting": meeting["title"]})
+        if path.startswith("/api/meetings/"):
+            mid = path.split("/")[-1]
+            meeting = STATE["meetings"].get(mid)
+            if not meeting:
+                return self.send_body({"erro": "reunião não encontrada"}, code=404)
+            return self.send_body(meeting)
+        if path.startswith("/api/export/"):
+            name = path.split("/")[-1]
+            mid, _, ext = name.rpartition(".")
+            meeting = STATE["meetings"].get(mid)
+            if not meeting:
+                return self.send_body({"erro": "reunião não encontrada"}, code=404)
+            text = export_text(meeting)
+            if ext == "doc":
+                html = "<html><head><meta charset='utf-8'></head><body><pre>" + \
+                       text.replace("&", "&amp;").replace("<", "&lt;") + "</pre></body></html>"
+                return self.send_body(html, "application/msword; charset=utf-8")
+            return self.send_body(text, "text/plain; charset=utf-8")
+        if path.startswith("/audio/"):
+            rel = unquote(path[len("/audio/"):])
+            full = os.path.normpath(os.path.join(DATA, rel))
+            if not full.startswith(DATA) or not os.path.isfile(full):
+                return self.send_body({"erro": "não encontrado"}, code=404)
+            with open(full, "rb") as f:
+                return self.send_body(f.read(), mimetypes.guess_type(full)[0] or "audio/webm")
+        return self.send_body({"erro": "não encontrado"}, code=404)
+
+    def do_POST(self):
+        parsed = urlparse(self.path)
+        path = parsed.path
+        if path == "/api/meetings":
+            data = self.read_json()
+            mid = secrets.token_urlsafe(8)
+            participants = []
+            for p in data.get("participants", []):
+                participants.append({
+                    "name": p.get("name", ""), "surname": p.get("surname", ""),
+                    "email": p.get("email", ""), "token": secrets.token_urlsafe(16),
+                    "chunks": 0, "last_seen": None})
+            meeting = {"id": mid, "title": data.get("title", "Reunião"),
+                       "created": time.time(), "participants": participants,
+                       "transcript": [], "ata": []}
+            with LOCK:
+                STATE["meetings"][mid] = meeting
+                save_state(STATE)
+            return self.send_body(meeting)
+        if path.startswith("/api/chunk/"):
+            token = unquote(path.split("/")[-1])
+            seq = parse_qs(parsed.query).get("seq", ["0"])[0]
+            mid, meeting, p = find_participant(token)
+            if not p:
+                return self.send_body({"erro": "QR inválido"}, code=404)
+            body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+            folder = os.path.join(DATA, mid, token)
+            os.makedirs(folder, exist_ok=True)
+            with open(os.path.join(folder, f"{int(seq):06d}.webm"), "wb") as f:
+                f.write(body)
+            with LOCK:
+                p["chunks"] = max(p["chunks"], int(seq))
+                p["last_seen"] = time.time()
+                save_state(STATE)
+            return self.send_body({"ok": True, "seq": int(seq)})
+        if path.startswith("/api/event/"):
+            token = unquote(path.split("/")[-1])
+            data = self.read_json()
+            mid, meeting, p = find_participant(token)
+            if not p:
+                return self.send_body({"erro": "QR inválido"}, code=404)
+            who = (p["name"] + " " + p["surname"]).strip()
+            with LOCK:
+                p["last_seen"] = time.time()
+                if data.get("type") == "transcript" and data.get("text"):
+                    meeting["transcript"].append(
+                        {"who": who, "text": data["text"], "at": time.time()})
+                    auto_ata(meeting, who, data["text"])
+                elif data.get("type") == "decision":
+                    last = meeting["transcript"][-1]["text"] if meeting["transcript"] else ""
+                    meeting["ata"].append({"type": "decisao", "text": last or "Decisão marcada por " + who,
+                                           "owner": who, "deadline": "", "at": time.time()})
+                save_state(STATE)
+            return self.send_body({"ok": True})
+        if path.startswith("/api/ata/"):
+            mid = path.split("/")[-1]
+            data = self.read_json()
+            meeting = STATE["meetings"].get(mid)
+            if not meeting:
+                return self.send_body({"erro": "reunião não encontrada"}, code=404)
+            with LOCK:
+                meeting["ata"].append({"type": data.get("type", "ponto"),
+                                       "text": data.get("text", ""),
+                                       "owner": data.get("owner", ""),
+                                       "deadline": data.get("deadline", ""),
+                                       "at": time.time()})
+                save_state(STATE)
+            return self.send_body({"ok": True})
+        return self.send_body({"erro": "não encontrado"}, code=404)
+
+
+def auto_ata(meeting, who, text):
+    """Item automatico simples: frase com 'decidido' vira decisao,
+    frase com 'eu faco' ou 'fica comigo' vira tarefa do dono da voz."""
+    low = text.lower()
+    if "decidido" in low or "fica decidido" in low:
+        meeting["ata"].append({"type": "decisao", "text": text, "owner": who,
+                               "deadline": "", "at": time.time()})
+    elif "eu faço" in low or "eu faco" in low or "fica comigo" in low:
+        meeting["ata"].append({"type": "tarefa", "text": text, "owner": who,
+                               "deadline": "", "at": time.time()})
+
+
+def export_text(meeting):
+    lines = ["ATA: " + meeting["title"], ""]
+    lines.append("Participantes:")
+    for p in meeting["participants"]:
+        lines.append(f"- {p['name']} {p['surname']} <{p['email']}>")
+    for kind, label in [("decisao", "Decisões"), ("tarefa", "Tarefas"),
+                        ("ponto", "Pontos em aberto")]:
+        items = [a for a in meeting["ata"] if a["type"] == kind]
+        lines += ["", label + ":"]
+        lines += [f"- {a['text']}" + (f" | {a['owner']}" if a["owner"] else "") +
+                  (f" | prazo {a['deadline']}" if a["deadline"] else "")
+                  for a in items] or ["- (nenhum)"]
+    lines += ["", "Transcrição:"]
+    lines += [f"{t['who']}: {t['text']}" for t in meeting["transcript"]]
+    return "\n".join(lines) + "\n"
+
+
+def main():
+    ap = argparse.ArgumentParser(description="gitAtas")
+    ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--https", action="store_true",
+                    help="https com certificado proprio, para o microfone do celular na rede local")
+    args = ap.parse_args()
+    server = ThreadingHTTPServer(("0.0.0.0", args.port), Handler)
+    scheme = "http"
+    if args.https:
+        os.makedirs(DATA, exist_ok=True)
+        cert = os.path.join(DATA, "cert.pem")
+        key = os.path.join(DATA, "key.pem")
+        if not os.path.exists(cert):
+            subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048",
+                            "-keyout", key, "-out", cert, "-days", "365",
+                            "-nodes", "-subj", "/CN=gitatas"], check=True,
+                           capture_output=True)
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.load_cert_chain(cert, key)
+        server.socket = ctx.wrap_socket(server.socket, server_side=True)
+        scheme = "https"
+    print(f"gitAtas no ar: {scheme}://localhost:{args.port}")
+    print("No celular, use o endereco deste computador na rede Wi-Fi, com a mesma porta.")
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()
