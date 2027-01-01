@@ -168,8 +168,12 @@ async function poll(){
   '<div class="item"><b>'+p.name+' '+p.surname+'</b> | pedaços recebidos: '+p.chunks+
   (p.last_seen?' | último sinal: '+new Date(p.last_seen*1000).toLocaleTimeString():' | ainda não entrou')+(p.confirmed?' | ata confirmada':'')+'</div>').join('');
  const tp=document.getElementById('teleprompter');
- tp.innerHTML=m.transcript.slice(-12).map(t=>'<p class="fala"><span class="quem">'+t.who+'</span><br>'+t.text+'</p>').join('')
-  +Object.entries(m.live||{}).filter(([k,v])=>v).map(([k,v])=>'<p class="fala agora"><span class="quem">'+k+'</span><br>'+v+'</p>').join('');
+ tp.innerHTML=m.participants.map(p=>{const who=(p.name+' '+p.surname).trim();
+  const falas=m.transcript.filter(x=>x.who===who).slice(-4);
+  const agora=(m.live||{})[who];
+  return '<div style="border:1px solid #333;border-radius:12px;padding:14px;margin:10px 0"><p class="quem" style="font-size:22px">'+who+'</p>'
+   +(falas.map(x=>'<p class="fala">'+x.text+'</p>').join('')||'<p class="fala agora">...</p>')
+   +(agora?'<p class="fala agora">'+agora+'</p>':'')+'</div>'}).join('');
  tp.scrollTop=tp.scrollHeight;
  document.getElementById('transcript').innerHTML=m.transcript.map(t=>
   '<div class="item"><b>'+t.who+'</b> <span class="small">'+new Date(t.at*1000).toLocaleTimeString()+'</span><br>'+t.text+'</div>').join('')||'<p class="sub">Aguardando falas.</p>';
@@ -242,8 +246,10 @@ function toggleLang(){lang=lang==='en'?'pt':'en';
 async function pollLive(){
  try{const m=await (await fetch('/api/meeting-by-token/'+token)).json();
   const el=document.getElementById('live');
-  el.innerHTML=m.transcript.slice(-10).map(x=>'<p style="font-size:22px;margin:10px 0"><b style="color:#8bf">'+x.who+'</b><br>'+x.text+'</p>').join('')
-   +Object.entries(m.live||{}).filter(([k,v])=>v).map(([k,v])=>'<p style="font-size:22px;margin:10px 0;color:#999"><b style="color:#8bf">'+k+'</b><br>'+v+'</p>').join('');
+  const nomes=[...new Set(m.transcript.map(x=>x.who).concat(Object.keys(m.live||{})))];
+  el.innerHTML=nomes.map(who=>'<div style="border:1px solid #333;border-radius:12px;padding:12px;margin:10px 0"><b style="color:#8bf;font-size:20px">'+who+'</b>'
+   +m.transcript.filter(x=>x.who===who).slice(-4).map(x=>'<p style="font-size:22px;margin:8px 0">'+x.text+'</p>').join('')
+   +((m.live||{})[who]?'<p style="font-size:22px;margin:8px 0;color:#999">'+m.live[who]+'</p>':'')+'</div>').join('');
   el.scrollTop=el.scrollHeight;}catch(e){}
 }
 setInterval(pollLive,1500);pollLive();
