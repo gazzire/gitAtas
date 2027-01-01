@@ -15,6 +15,7 @@ import os
 import secrets
 import ssl
 import subprocess
+import sys
 import smtplib
 import socket
 import threading
@@ -23,7 +24,14 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs, unquote
 
-BASE = os.path.dirname(os.path.abspath(__file__))
+def base_dir():
+    """Pasta do programa. No .exe, __file__ aponta para uma pasta temporaria
+    que o Windows apaga; os dados ficam ao lado do proprio .exe."""
+    alvo = sys.executable if getattr(sys, "frozen", False) else __file__
+    return os.path.dirname(os.path.abspath(alvo))
+
+
+BASE = base_dir()
 DATA = os.path.join(BASE, "gitatas-dados")
 STATE_FILE = os.path.join(DATA, "estado.json")
 LOCK = threading.Lock()
@@ -675,6 +683,7 @@ def main():
         scheme = "https"
     print(f"gitAtas no ar: {scheme}://localhost:{args.port}")
     print("No celular, use o endereco deste computador na rede Wi-Fi, com a mesma porta.")
+    print(f"Reunioes guardadas em: {DATA}", flush=True)
     server.serve_forever()
 
 
