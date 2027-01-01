@@ -193,13 +193,16 @@ button{font-size:22px;padding:22px;border-radius:16px;border:0;width:100%;margin
 #rec{background:#d33;color:#fff}#rec.on{background:#282}
 .alt{background:#333;color:#eee}.small{color:#aaa}
 </style></head><body>
-<h1>gitAtas</h1><p id="who">Carregando...</p>
+<p style="text-align:right"><button class="alt" style="width:auto;padding:8px 14px;font-size:15px" onclick="toggleLang()">Português</button></p>
+<h1>gitAtas</h1><p id="who">Loading...</p>
 <p class="small">Esta reunião será gravada para montar a ata. Ao gravar, você confirma o aviso.</p>
 <button id="rec" onclick="toggle()">● GRAVAR</button>
 <button class="alt" onclick="decision()">Isso foi decisão</button>
 <button class="alt" onclick="mute()">Silenciar / voltar</button>
 <button class="alt" onclick="confirmAta()">Confirmar a ata</button>
 <p id="status" class="small"></p>
+<h2 id="liveTitle">Live transcription for everyone</h2>
+<div id="live" style="text-align:left;background:#000;border-radius:14px;padding:18px;min-height:180px;max-height:45vh;overflow-y:auto"></div>
 <script>
 const token=location.pathname.split('/').pop();
 let stream=null,recorder=null,seq=0,queue=[],muted=false,recognition=null;
@@ -233,6 +236,17 @@ async function toggle(){
 }
 function confirmAta(){fetch('/api/event/'+token,{method:'POST',headers:{'Content-Type':'application/json'},
  body:JSON.stringify({type:'confirm'})});status('Ata confirmada por você.')}
+let lang='en';
+function toggleLang(){lang=lang==='en'?'pt':'en';
+ document.getElementById('liveTitle').textContent=lang==='en'?'Live transcription for everyone':'Transcrição em tempo real para todos';}
+async function pollLive(){
+ try{const m=await (await fetch('/api/meeting-by-token/'+token)).json();
+  const el=document.getElementById('live');
+  el.innerHTML=m.transcript.slice(-10).map(x=>'<p style="font-size:22px;margin:10px 0"><b style="color:#8bf">'+x.who+'</b><br>'+x.text+'</p>').join('')
+   +Object.entries(m.live||{}).filter(([k,v])=>v).map(([k,v])=>'<p style="font-size:22px;margin:10px 0;color:#999"><b style="color:#8bf">'+k+'</b><br>'+v+'</p>').join('');
+  el.scrollTop=el.scrollHeight;}catch(e){}
+}
+setInterval(pollLive,1500);pollLive();
 function decision(){fetch('/api/event/'+token,{method:'POST',headers:{'Content-Type':'application/json'},
  body:JSON.stringify({type:'decision'})});status('Decisão marcada neste ponto da reunião.')}
 function mute(){if(!stream)return;muted=!muted;stream.getAudioTracks().forEach(t=>t.enabled=!muted);
@@ -277,6 +291,14 @@ class Handler(BaseHTTPRequestHandler):
                                          key=lambda m: -m["created"]))
         if path == "/api/contacts":
             return self.send_body(STATE["contacts"])
+        if path.startswith("/api/meeting-by-token/"):
+            token = unquote(path.split("/")[-1])
+            _, meeting, p = find_participant(token)
+            if not p:
+                return self.send_body({"erro": "QR inválido"}, code=404)
+            return self.send_body({"title": meeting["title"],
+                                   "transcript": meeting["transcript"],
+                                   "live": meeting.get("live", {})})
         if path.startswith("/api/meetings/"):
             mid = path.split("/")[-1]
             meeting = STATE["meetings"].get(mid)
