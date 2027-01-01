@@ -4,9 +4,9 @@
 
 ## [⬇ DOWNLOAD Android (gitAtas.apk)](https://github.com/gazzire/gitAtas/releases/latest/download/gitAtas.apk)
 
-Windows: run `gitAtas.exe`, then open http://localhost:8765. The Android
-APK is still in progress: on the phone, open your personal QR in the
-browser. iPhone: also by the QR, no app yet.
+Windows: run `gitAtas.exe`, then open http://localhost:8765. Android:
+install `gitAtas.apk`, open it and paste your personal meeting link, or
+just open your personal QR in the browser. iPhone: by the QR, no app yet.
 [Source code (zip)](https://github.com/gazzire/gitAtas/archive/refs/heads/main.zip)
 
 **Cada celular é um microfone. O computador é a ata.**
@@ -75,6 +75,8 @@ Requer só Python 3, sem instalar nada:
 ```
 python3 gitatas.py
 ```
+
+Se a porta 8765 já estiver em uso: `python3 gitatas.py --port 8777`.
 
 Abra `http://localhost:8765` no computador, crie a reunião, cadastre os
 participantes e mostre o QR pessoal de cada um. Mesmo abrindo por `localhost`,
