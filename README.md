@@ -21,6 +21,9 @@ falou o quê, decisões, tarefas, responsáveis e prazos.
   a rede voltar. Nada se perde e nada duplica.
 - Quem falou o quê vem do aparelho de cada pessoa, já identificado pelo QR
   pessoal.
+- Durante a reunião, a fala de cada participante aparece grande na tela do
+  computador, como um teleprompter, com botão de tela cheia para TV ou
+  projetor.
 - Ao terminar, a ata sai em PDF e Word e vai para o e-mail dos
   participantes, junto com as tarefas de cada um.
 

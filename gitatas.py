@@ -69,6 +69,12 @@ button{background:#e8e8e8;color:#111;font-weight:700;cursor:pointer}
 .qr div{margin:auto}.small{font-size:13px;color:#aaa;word-break:break-all}
 .item{border-left:4px solid #888;padding:6px 10px;margin:8px 0;background:#181818}
 a{color:#9cf}
+#teleprompter{background:#000;border-radius:14px;padding:28px;min-height:220px;max-height:55vh;overflow-y:auto}
+#teleprompter .fala{font-size:34px;line-height:1.35;margin:14px 0;color:#fff}
+#teleprompter .quem{font-size:18px;color:#8bf;font-weight:700}
+#teleprompter .agora{color:#999;font-style:italic}
+#teleprompter:fullscreen{max-height:none;height:100%}
+#teleprompter:fullscreen .fala{font-size:52px}
 </style></head><body><main>
 <h1>gitAtas</h1><p class="sub">Cada celular é um microfone. O computador é a ata.</p>
 
@@ -84,6 +90,8 @@ a{color:#9cf}
 <section class="card" id="meetingCard" style="display:none">
 <h2 id="mTitle"></h2><div id="qrs"></div>
 <h3>Participantes ao vivo</h3><div id="live"></div>
+<h3>Teleprompter da reunião <button onclick="document.getElementById('teleprompter').requestFullscreen()">tela cheia</button></h3>
+<div id="teleprompter"><p class="fala agora">A fala de cada participante aparece aqui, grande, enquanto a reunião acontece.</p></div>
 <h3>Transcrição</h3><div id="transcript"></div>
 <h3>Ata</h3><div id="ata"></div>
 <div class="row">
@@ -148,6 +156,10 @@ async function poll(){
  document.getElementById('live').innerHTML=m.participants.map(p=>
   '<div class="item"><b>'+p.name+' '+p.surname+'</b> | pedaços recebidos: '+p.chunks+
   (p.last_seen?' | último sinal: '+new Date(p.last_seen*1000).toLocaleTimeString():' | ainda não entrou')+(p.confirmed?' | ata confirmada':'')+'</div>').join('');
+ const tp=document.getElementById('teleprompter');
+ tp.innerHTML=m.transcript.slice(-12).map(t=>'<p class="fala"><span class="quem">'+t.who+'</span><br>'+t.text+'</p>').join('')
+  +Object.entries(m.live||{}).filter(([k,v])=>v).map(([k,v])=>'<p class="fala agora"><span class="quem">'+k+'</span><br>'+v+'</p>').join('');
+ tp.scrollTop=tp.scrollHeight;
  document.getElementById('transcript').innerHTML=m.transcript.map(t=>
   '<div class="item"><b>'+t.who+'</b> <span class="small">'+new Date(t.at*1000).toLocaleTimeString()+'</span><br>'+t.text+'</div>').join('')||'<p class="sub">Aguardando falas.</p>';
  document.getElementById('ata').innerHTML=m.ata.map(a=>
@@ -201,10 +213,10 @@ async function toggle(){
  recorder.start(5000);
  btn.textContent='■ ENCERRAR';btn.classList.add('on');status('Gravando. Pode apagar a tela e deixar o celular na mesa.');
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(SR){recognition=new SR();recognition.lang='pt-BR';recognition.continuous=true;recognition.interimResults=false;
-  recognition.onresult=e=>{const t=e.results[e.results.length-1][0].transcript;
+ if(SR){recognition=new SR();recognition.lang='pt-BR';recognition.continuous=true;recognition.interimResults=true;
+  recognition.onresult=e=>{const r=e.results[e.results.length-1];const t=r[0].transcript;
    fetch('/api/event/'+token,{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({type:'transcript',text:t})})};
+    body:JSON.stringify({type:r.isFinal?'transcript':'interim',text:t})})};
   recognition.onend=()=>{if(recorder&&recorder.state==='recording')try{recognition.start()}catch(e){}};
   try{recognition.start()}catch(e){}}
 }
@@ -295,7 +307,7 @@ class Handler(BaseHTTPRequestHandler):
                     "chunks": 0, "last_seen": None, "confirmed": None})
             meeting = {"id": mid, "title": data.get("title", "Reunião"),
                        "created": time.time(), "participants": participants,
-                       "transcript": [], "ata": []}
+                       "transcript": [], "ata": [], "live": {}}
             with LOCK:
                 STATE["meetings"][mid] = meeting
                 known = {c["email"] for c in STATE["contacts"]}
@@ -331,7 +343,11 @@ class Handler(BaseHTTPRequestHandler):
             who = (p["name"] + " " + p["surname"]).strip()
             with LOCK:
                 p["last_seen"] = time.time()
-                if data.get("type") == "transcript" and data.get("text"):
+                meeting.setdefault("live", {})
+                if data.get("type") == "interim":
+                    meeting["live"][who] = data.get("text", "")
+                elif data.get("type") == "transcript" and data.get("text"):
+                    meeting["live"][who] = ""
                     meeting["transcript"].append(
                         {"who": who, "text": data["text"], "at": time.time()})
                     auto_ata(meeting, who, data["text"])
