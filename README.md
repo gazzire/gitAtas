@@ -85,7 +85,7 @@ python3 gitatas.py --https
 
 O certificado é próprio, gerado na primeira vez. O celular mostra um aviso
 de segurança na primeira entrada: avance para continuar. Os dados ficam na
-pasta `gitatas-dados`, ao lado do programa.
+pasta `gitatas-dados`, ao lado do programa, também no `.exe`.
 
 O painel, o histórico, os contatos, as exportações e o áudio só abrem no
 próprio computador. Pela rede, o celular alcança apenas o gravador do seu QR.
