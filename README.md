@@ -52,7 +52,11 @@ Funciona em reunião presencial, remota ou mista, com uma ata só.
 - QR pessoal vale só para aquela reunião e pode ser cancelado e regerado.
 - Português do Brasil como língua principal, com inglês.
 
-## Como rodar
+## Forma do produto
+
+Sem site. O gitAtas é um **EXE no computador** e um **APK no celular**.
+
+## Como rodar o núcleo atual
 
 Requer só Python 3, sem instalar nada:
 

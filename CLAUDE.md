@@ -21,11 +21,13 @@ Exportar a ata em PDF formatado e enviar ata e tarefas para o e-mail de
 cada participante, com configuração simples do remetente. Nada é enviado
 sem o organizador apertar o botão de enviar.
 
-## Parte 3: aplicativo instalável no celular
+## Parte 3: APK do celular
 
-Transformar a página do gravador em aplicativo instalável na tela inicial,
-com ícone e nome gitAtas, e provar gravação com a tela apagada no Android.
-Se o navegador pausar, documentar o limite e a saída no README.
+O gitAtas do celular é um APK Android, sem site e sem página web para o
+participante. O APK lê o QR pessoal, grava com o gravador do aparelho,
+mesmo com a tela apagada, guarda a cópia completa e envia os pedaços
+numerados por Wi-Fi para o computador. Botões: gravar, silenciar e "isso
+foi decisão". Provar no Android real.
 
 ## Parte 4: testes
 
@@ -33,8 +35,9 @@ Testes automatizados do núcleo: criar reunião, QR pessoal, envio de pedaço
 numerado, decisão e tarefa automáticas pela fala, exportação da ata.
 Rodar em integração contínua a cada pedido de fusão.
 
-## Parte 5: página pública
+## Parte 5: EXE do computador
 
-Página de apresentação em português e inglês, botão grande de entrada,
-publicada no GitHub Pages, contando a ideia: cada celular um microfone, o
-computador a ata.
+O gitAtas do computador é um EXE Windows, sem site. Dois cliques e abre o
+painel: criar reunião, cadastrar participantes, mostrar QR pessoais,
+receber os pedaços dos celulares, montar a ata ao vivo e exportar. Sem
+instalar Python e sem abrir terminal.
