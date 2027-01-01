@@ -418,8 +418,10 @@ class Handler(BaseHTTPRequestHandler):
             body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
             folder = os.path.join(DATA, mid, token)
             os.makedirs(folder, exist_ok=True)
-            with open(os.path.join(folder, f"{int(seq):06d}.webm"), "wb") as f:
-                f.write(body)
+            dest = os.path.join(folder, f"{int(seq):06d}.webm")
+            if not os.path.exists(dest):
+                with open(dest, "wb") as f:
+                    f.write(body)
             with LOCK:
                 p["chunks"] = max(p["chunks"], int(seq))
                 p["last_seen"] = time.time()
