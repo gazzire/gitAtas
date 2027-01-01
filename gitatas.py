@@ -302,8 +302,17 @@ class Handler(BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length", 0))
         return json.loads(self.rfile.read(n) or b"{}")
 
+    def local_only(self, path):
+        admin = ("/api/meetings", "/api/contacts", "/api/export")
+        if path.startswith(admin) and self.client_address[0] not in ("127.0.0.1", "::1"):
+            self.send_body({"erro": "painel só no computador da reunião"}, code=403)
+            return True
+        return False
+
     def do_GET(self):
         path = urlparse(self.path).path
+        if self.local_only(path):
+            return
         if path == "/":
             return self.send_body(PANEL, "text/html; charset=utf-8")
         if path.startswith("/p/"):
