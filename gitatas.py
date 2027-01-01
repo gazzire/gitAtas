@@ -16,6 +16,7 @@ import secrets
 import ssl
 import subprocess
 import smtplib
+import socket
 import threading
 from email.message import EmailMessage
 import time
@@ -45,6 +46,17 @@ def save_state(state):
 
 STATE = load_state()
 STATE.setdefault("contacts", [])
+
+
+def lan_ip():
+    """Endereco deste computador na rede local; vazio se nao houver rede."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("10.255.255.255", 1))
+            ip = s.getsockname()[0]
+    except OSError:
+        return ""
+    return "" if ip.startswith("127.") or ip == "0.0.0.0" else ip
 
 
 def find_participant(token):
@@ -145,10 +157,16 @@ loadHome();
  if(/Android/i.test(ua))b.textContent='⬇ DOWNLOAD gitAtas ANDROID';
  else if(/iPhone|iPad/i.test(ua))b.textContent='⬇ DOWNLOAD gitAtas iPHONE';
  else b.textContent='⬇ DOWNLOAD gitAtas WINDOWS';})();
-function renderQrs(m){
+async function phoneBase(){
+ if(!['localhost','127.0.0.1','[::1]'].includes(location.hostname))return location.origin;
+ const ip=(await (await fetch('/api/base')).json()).ip;
+ return ip?location.protocol+'//'+ip+(location.port?':'+location.port:''):location.origin;
+}
+async function renderQrs(m){
+ const base=await phoneBase();
  const q=document.getElementById('qrs');q.innerHTML='';
  m.participants.forEach(p=>{
-  const url=location.origin+'/p/'+p.token;
+  const url=base+'/p/'+p.token;
   const box=document.createElement('div');box.className='qr';
   box.innerHTML='<div></div><b>'+p.name+' '+p.surname+'</b><br><span class="small">'+p.email+'</span><br><a href="'+url+'">abrir gravador</a> | <a href="mailto:'+p.email+'?subject='+encodeURIComponent('Convite gitAtas: '+m.title)+'&body='+encodeURIComponent('Seu QR pessoal do gitAtas: '+url)+'">enviar convite</a><br><button onclick="regen(\''+p.email+'\')">cancelar e regerar QR</button>';
   q.appendChild(box);new QRCode(box.querySelector('div'),{text:url,width:150,height:150});
@@ -342,6 +360,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_body(
                 "self.addEventListener('fetch',e=>{e.respondWith(fetch(e.request))});",
                 "application/javascript")
+        if path == "/api/base":
+            return self.send_body({"ip": lan_ip()})
         if path == "/api/meetings":
             return self.send_body(sorted(STATE["meetings"].values(),
                                          key=lambda m: -m["created"]))

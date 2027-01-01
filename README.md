@@ -74,7 +74,8 @@ python3 gitatas.py
 ```
 
 Abra `http://localhost:8765` no computador, crie a reunião, cadastre os
-participantes e mostre o QR pessoal de cada um.
+participantes e mostre o QR pessoal de cada um. Mesmo abrindo por `localhost`,
+o QR leva o endereço do computador na rede, que o celular alcança.
 
 Para o microfone do celular funcionar na rede Wi-Fi, rode com https:
 
