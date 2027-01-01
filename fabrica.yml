@@ -1,0 +1,65 @@
+name: Fabrica gitAtas (EXE e APK)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  exe:
+    name: Windows EXE
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fabricar gitAtas.exe
+        run: |
+          pip install pyinstaller
+          pyinstaller --onefile --name gitAtas gitatas.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gitAtas-windows
+          path: dist/gitAtas.exe
+
+  apk:
+    name: Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Fabricar gitAtas.apk
+        run: bash android/build-apk.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gitAtas-android
+          path: android/gitAtas.apk
+
+  publicar:
+    name: Publicar download
+    needs: [exe, apk]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: pacotes
+          merge-multiple: true
+      - name: Publicar na versao mais recente
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.0
+          name: gitAtas v0.1.0
+          body: |
+            Every phone is a microphone. The computer is the minutes.
+
+            - Windows: gitAtas.exe
+            - Android: gitAtas.apk
+            - iPhone: in finalization
+          files: pacotes/*

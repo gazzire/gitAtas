@@ -28,6 +28,14 @@ Exportar a ata em PDF formatado e enviar ata e tarefas para o e-mail de
 cada participante, com configuração simples do remetente. Nada é enviado
 sem o organizador apertar o botão de enviar.
 
+## Fabrica automatica do EXE e do APK
+
+O arquivo `fabrica.yml` na raiz e a fabrica: mover para
+`.github/workflows/fabrica.yml` (a integracao da Muse nao tem permissao
+de workflow, erro 403 conferido). A partir dai, cada envio para a main
+fabrica `gitAtas.exe` no Windows e `gitAtas.apk` no Android e publica os
+dois na versao v0.1.0. A fonte do APK ja esta em `android/`.
+
 ## Parte 3: aplicativo do celular, Android e iPhone
 
 O gitAtas do celular é aplicativo Android (APK) e iPhone, sem site e sem
