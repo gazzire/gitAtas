@@ -99,7 +99,7 @@ a{color:#9cf}
 <h3>Transcrição</h3><div id="transcript"></div>
 <h3>Ata</h3><div id="ata"></div>
 <div class="row">
-<select id="ataType"><option value="decisao">Decisão</option><option value="tarefa">Tarefa</option><option value="ponto">Ponto em aberto</option></select>
+<select id="ataType"><option value="decisao">Decisão</option><option value="tarefa">Tarefa</option><option value="ponto">Ponto em aberto</option><option value="orcamento">Orçamento</option><option value="cobranca">Cobrança</option></select>
 <input id="ataText" placeholder="Texto do item">
 <input id="ataOwner" placeholder="Responsável">
 <input id="ataDeadline" placeholder="Prazo">
@@ -541,6 +541,12 @@ def auto_ata(meeting, who, text):
     if "decidido" in low or "fica decidido" in low:
         meeting["ata"].append({"type": "decisao", "text": text, "owner": who,
                                "deadline": "", "at": time.time()})
+    elif any(w in low for w in ["orçamento", "orcamento", "quanto custa", "preço", "preco"]):
+        meeting["ata"].append({"type": "orcamento", "text": text, "owner": who,
+                               "deadline": "", "at": time.time(), "done": False})
+    elif any(w in low for w in ["cobrar", "cobrança", "cobranca", "fatura", "pagar", "pagamento"]):
+        meeting["ata"].append({"type": "cobranca", "text": text, "owner": who,
+                               "deadline": "", "at": time.time(), "done": False})
     elif "eu faço" in low or "eu faco" in low or "fica comigo" in low:
         meeting["ata"].append({"type": "tarefa", "text": text, "owner": who,
                                "deadline": "", "at": time.time()})
@@ -552,6 +558,7 @@ def export_text(meeting):
     for p in meeting["participants"]:
         lines.append(f"- {p['name']} {p['surname']} <{p['email']}>")
     for kind, label in [("decisao", "Decisões"), ("tarefa", "Tarefas"),
+                        ("orcamento", "Orçamentos"), ("cobranca", "Cobranças"),
                         ("ponto", "Pontos em aberto")]:
         items = [a for a in meeting["ata"] if a["type"] == kind]
         lines += ["", label + ":"]
