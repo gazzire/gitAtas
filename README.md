@@ -1,16 +1,10 @@
 # gitAtas
 
-## ⬇ DOWNLOAD
+## [⬇ DOWNLOAD gitAtas](https://github.com/gazzire/gitAtas/releases)
 
-### [🖥️ Windows (EXE)](https://github.com/gazzire/gitAtas/archive/refs/heads/main.zip)
-
-### [📱 Android (APK)](https://github.com/gazzire/gitAtas/releases)
-
-### [🍎 iPhone](https://github.com/gazzire/gitAtas/releases)
-
-Android and iPhone apps are in finalization and will be published in
-Releases. The Windows package above already contains the working core.
-
+One button: Windows EXE, Android APK and iPhone app are published in
+Releases. Until the installers land there, the working core is in this
+repository: `python3 gitatas.py`.
 
 **Cada celular é um microfone. O computador é a ata.**
 
