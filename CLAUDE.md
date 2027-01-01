@@ -21,13 +21,13 @@ Exportar a ata em PDF formatado e enviar ata e tarefas para o e-mail de
 cada participante, com configuração simples do remetente. Nada é enviado
 sem o organizador apertar o botão de enviar.
 
-## Parte 3: APK do celular
+## Parte 3: aplicativo do celular, Android e iPhone
 
-O gitAtas do celular é um APK Android, sem site e sem página web para o
-participante. O APK lê o QR pessoal, grava com o gravador do aparelho,
+O gitAtas do celular é aplicativo Android (APK) e iPhone, sem site e sem
+página web para o participante. O aplicativo lê o QR pessoal, grava com o gravador do aparelho,
 mesmo com a tela apagada, guarda a cópia completa e envia os pedaços
 numerados por Wi-Fi para o computador. Botões: gravar, silenciar e "isso
-foi decisão". Provar no Android real.
+foi decisão". Provar no Android e no iPhone reais.
 
 ## Parte 4: testes
 

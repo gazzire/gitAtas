@@ -54,7 +54,7 @@ Funciona em reunião presencial, remota ou mista, com uma ata só.
 
 ## Forma do produto
 
-Sem site. O gitAtas é um **EXE no computador** e um **APK no celular**.
+Sem site. O gitAtas é um **EXE no computador** e um **aplicativo no celular, Android e iPhone**.
 
 ## Como rodar o núcleo atual
 
