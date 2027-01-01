@@ -27,6 +27,10 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(BASE, "gitatas-dados")
 STATE_FILE = os.path.join(DATA, "estado.json")
 LOCK = threading.Lock()
+# O que um celular da rede pode acessar. Todo o resto so no proprio computador.
+PUBLIC_PREFIXES = ("/p/", "/api/who/", "/api/meeting-by-token/",
+                   "/api/chunk/", "/api/event/")
+PUBLIC_PATHS = ("/manifest.webmanifest", "/icon.svg", "/sw.js")
 
 
 def load_state():
@@ -316,20 +320,25 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def is_local(self):
+        ip = self.client_address[0]
+        return (ip.startswith("127.") or ip == "::1"
+                or ip == self.connection.getsockname()[0])
+
+    def blocked(self, path):
+        if path in PUBLIC_PATHS or path.startswith(PUBLIC_PREFIXES) or self.is_local():
+            return False
+        self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        self.send_body({"erro": "abra o painel no computador da reuniao"}, code=403)
+        return True
+
     def read_json(self):
         n = int(self.headers.get("Content-Length", 0))
         return json.loads(self.rfile.read(n) or b"{}")
 
-    def local_only(self, path):
-        admin = ("/api/meetings", "/api/contacts", "/api/export")
-        if path.startswith(admin) and self.client_address[0] not in ("127.0.0.1", "::1"):
-            self.send_body({"erro": "painel só no computador da reunião"}, code=403)
-            return True
-        return False
-
     def do_GET(self):
         path = urlparse(self.path).path
-        if self.local_only(path):
+        if self.blocked(path):
             return
         if path == "/":
             return self.send_body(PANEL, "text/html; charset=utf-8")
@@ -345,7 +354,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/manifest.webmanifest":
             return self.send_body(json.dumps({
                 "name": "gitAtas", "short_name": "gitAtas",
-                "start_url": "/", "display": "standalone",
+                "display": "standalone",
                 "background_color": "#ffffff", "theme_color": "#111111",
                 "icons": [{"src": "/icon.svg", "sizes": "any",
                            "type": "image/svg+xml"}]}),
@@ -398,7 +407,8 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith("/audio/"):
             rel = unquote(path[len("/audio/"):])
             full = os.path.normpath(os.path.join(DATA, rel))
-            if not full.startswith(DATA) or not os.path.isfile(full):
+            if (not full.startswith(DATA + os.sep) or not full.endswith(".webm")
+                    or not os.path.isfile(full)):
                 return self.send_body({"erro": "não encontrado"}, code=404)
             with open(full, "rb") as f:
                 return self.send_body(f.read(), mimetypes.guess_type(full)[0] or "audio/webm")
@@ -407,6 +417,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         parsed = urlparse(self.path)
         path = parsed.path
+        if self.blocked(path):
+            return
         if path == "/api/meetings":
             data = self.read_json()
             mid = secrets.token_urlsafe(8)
