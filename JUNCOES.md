@@ -27,7 +27,3 @@ novo à toa.
 
 ## Auditoria-sentinela
 - FIADOR: promessa registrada, prova exigida, dívida aberta sem prova.
-
-## Novos, sem junção ainda
-- LIQUIDA, DEVOLVE, VALIDADE, FILA JUSTA, BARULHO, TROCA, ESQUECI,
-  ASSINA AQUI.
