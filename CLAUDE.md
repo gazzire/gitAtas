@@ -1,9 +1,13 @@
 # gitAtas: partes para finalizar
 
-O núcleo já funciona: `python3 gitatas.py` sobe o painel no computador,
-gera QR pessoal por participante (nome, sobrenome, e-mail), o celular grava
-e envia pedaços numerados por Wi-Fi, a ata nasce ao vivo e exporta em texto
-e Word. Sem dependências, só Python 3 padrão.
+O núcleo já funciona inteiro: `python3 gitatas.py` sobe o painel no
+computador, gera QR pessoal por participante (nome, sobrenome, e-mail), o
+celular grava e envia pedaços numerados por Wi-Fi, a ata nasce ao vivo e
+exporta em texto e Word. A parte de usuário está completa: cadastro,
+convite por e-mail, cancelar e regerar QR, pessoas salvas para a próxima
+reunião, histórico de reuniões e confirmação da ata pelo participante.
+Sem dependências, só Python 3 padrão. O Claude só finaliza as partes
+abaixo.
 
 Finalizar em partes reais, uma parte por pedido de fusão, sem quebrar o
 núcleo e sem adicionar dependência paga:

@@ -30,7 +30,7 @@ def load_state():
     if os.path.exists(STATE_FILE):
         with open(STATE_FILE, encoding="utf-8") as f:
             return json.load(f)
-    return {"meetings": {}}
+    return {"meetings": {}, "contacts": []}
 
 
 def save_state(state):
@@ -42,6 +42,7 @@ def save_state(state):
 
 
 STATE = load_state()
+STATE.setdefault("contacts", [])
 
 
 def find_participant(token):
@@ -71,7 +72,9 @@ a{color:#9cf}
 </style></head><body><main>
 <h1>gitAtas</h1><p class="sub">Cada celular é um microfone. O computador é a ata.</p>
 
+<section class="card"><h2>Reuniões anteriores</h2><div id="history">Carregando...</div></section>
 <section class="card"><h2>Nova reunião</h2>
+<p class="sub">Pessoas salvas: <span id="contacts"></span></p>
 <input id="title" placeholder="Título da reunião" style="width:100%;box-sizing:border-box">
 <div id="people"></div>
 <p><button onclick="addPerson()">+ participante</button>
@@ -99,6 +102,31 @@ function addPerson(){
  document.getElementById('people').appendChild(d);
 }
 addPerson();addPerson();
+async function loadHome(){
+ const h=await (await fetch('/api/meetings')).json();
+ document.getElementById('history').innerHTML=h.length?h.map(m=>'<div class="item"><b>'+m.title+'</b> <span class="small">'+new Date(m.created*1000).toLocaleString()+' | '+m.participants.length+' participantes</span> <button onclick="openMeeting(\''+m.id+'\')">abrir</button></div>').join(''):'<p class="sub">Nenhuma reunião ainda.</p>';
+ const c=await (await fetch('/api/contacts')).json();
+ document.getElementById('contacts').innerHTML=c.length?c.map((p,i)=>'<button onclick="useContact('+i+')">'+p.name+' '+p.surname+'</button>').join(' '):'nenhuma ainda';
+ window._contacts=c;
+}
+function useContact(i){const p=window._contacts[i];addPerson();const rows=document.querySelectorAll('#people .row');const r=rows[rows.length-1];
+ r.querySelector('.pn').value=p.name;r.querySelector('.ps').value=p.surname;r.querySelector('.pe').value=p.email}
+async function openMeeting(id){meetingId=id;const m=await (await fetch('/api/meetings/'+id)).json();
+ document.getElementById('meetingCard').style.display='block';document.getElementById('mTitle').textContent=m.title;renderQrs(m);
+ document.getElementById('exports').innerHTML='<a href="/api/export/'+id+'.md">Baixar ata (texto)</a> | <a href="/api/export/'+id+'.doc">Baixar ata (Word)</a>';
+ poll();setInterval(poll,2000)}
+async function regen(email){const m=await (await fetch('/api/regen/'+meetingId,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email})})).json();
+ renderQrs(m);poll()}
+loadHome();
+function renderQrs(m){
+ const q=document.getElementById('qrs');q.innerHTML='';
+ m.participants.forEach(p=>{
+  const url=location.origin+'/p/'+p.token;
+  const box=document.createElement('div');box.className='qr';
+  box.innerHTML='<div></div><b>'+p.name+' '+p.surname+'</b><br><span class="small">'+p.email+'</span><br><a href="'+url+'">abrir gravador</a> | <a href="mailto:'+p.email+'?subject='+encodeURIComponent('Convite gitAtas: '+m.title)+'&body='+encodeURIComponent('Seu QR pessoal do gitAtas: '+url)+'">enviar convite</a><br><button onclick="regen(\''+p.email+'\')">cancelar e regerar QR</button>';
+  q.appendChild(box);new QRCode(box.querySelector('div'),{text:url,width:150,height:150});
+ });
+}
 async function createMeeting(){
  const people=[...document.querySelectorAll('#people .row')].map(r=>({
   name:r.querySelector('.pn').value.trim(),surname:r.querySelector('.ps').value.trim(),email:r.querySelector('.pe').value.trim()
@@ -108,13 +136,7 @@ async function createMeeting(){
  const m=await r.json();meetingId=m.id;
  document.getElementById('meetingCard').style.display='block';
  document.getElementById('mTitle').textContent=m.title;
- const q=document.getElementById('qrs');q.innerHTML='';
- m.participants.forEach(p=>{
-  const url=location.origin+'/p/'+p.token;
-  const box=document.createElement('div');box.className='qr';
-  box.innerHTML='<div></div><b>'+p.name+' '+p.surname+'</b><br><span class="small">'+p.email+'</span><br><a href="'+url+'">abrir gravador</a>';
-  q.appendChild(box);new QRCode(box.querySelector('div'),{text:url,width:150,height:150});
- });
+ renderQrs(m);
  document.getElementById('exports').innerHTML=
   '<a href="/api/export/'+meetingId+'.md">Baixar ata (texto)</a> | '+
   '<a href="/api/export/'+meetingId+'.doc">Baixar ata (Word)</a>';
@@ -125,7 +147,7 @@ async function poll(){
  const m=await (await fetch('/api/meetings/'+meetingId)).json();
  document.getElementById('live').innerHTML=m.participants.map(p=>
   '<div class="item"><b>'+p.name+' '+p.surname+'</b> | pedaços recebidos: '+p.chunks+
-  (p.last_seen?' | último sinal: '+new Date(p.last_seen*1000).toLocaleTimeString():' | ainda não entrou')+'</div>').join('');
+  (p.last_seen?' | último sinal: '+new Date(p.last_seen*1000).toLocaleTimeString():' | ainda não entrou')+(p.confirmed?' | ata confirmada':'')+'</div>').join('');
  document.getElementById('transcript').innerHTML=m.transcript.map(t=>
   '<div class="item"><b>'+t.who+'</b> <span class="small">'+new Date(t.at*1000).toLocaleTimeString()+'</span><br>'+t.text+'</div>').join('')||'<p class="sub">Aguardando falas.</p>';
  document.getElementById('ata').innerHTML=m.ata.map(a=>
@@ -153,6 +175,7 @@ button{font-size:22px;padding:22px;border-radius:16px;border:0;width:100%;margin
 <button id="rec" onclick="toggle()">● GRAVAR</button>
 <button class="alt" onclick="decision()">Isso foi decisão</button>
 <button class="alt" onclick="mute()">Silenciar / voltar</button>
+<button class="alt" onclick="confirmAta()">Confirmar a ata</button>
 <p id="status" class="small"></p>
 <script>
 const token=location.pathname.split('/').pop();
@@ -185,6 +208,8 @@ async function toggle(){
   recognition.onend=()=>{if(recorder&&recorder.state==='recording')try{recognition.start()}catch(e){}};
   try{recognition.start()}catch(e){}}
 }
+function confirmAta(){fetch('/api/event/'+token,{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({type:'confirm'})});status('Ata confirmada por você.')}
 function decision(){fetch('/api/event/'+token,{method:'POST',headers:{'Content-Type':'application/json'},
  body:JSON.stringify({type:'decision'})});status('Decisão marcada neste ponto da reunião.')}
 function mute(){if(!stream)return;muted=!muted;stream.getAudioTracks().forEach(t=>t.enabled=!muted);
@@ -224,6 +249,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_body({"erro": "QR inválido"}, code=404)
             return self.send_body({"name": p["name"], "surname": p["surname"],
                                    "email": p["email"], "meeting": meeting["title"]})
+        if path == "/api/meetings":
+            return self.send_body(sorted(STATE["meetings"].values(),
+                                         key=lambda m: -m["created"]))
+        if path == "/api/contacts":
+            return self.send_body(STATE["contacts"])
         if path.startswith("/api/meetings/"):
             mid = path.split("/")[-1]
             meeting = STATE["meetings"].get(mid)
@@ -262,12 +292,18 @@ class Handler(BaseHTTPRequestHandler):
                 participants.append({
                     "name": p.get("name", ""), "surname": p.get("surname", ""),
                     "email": p.get("email", ""), "token": secrets.token_urlsafe(16),
-                    "chunks": 0, "last_seen": None})
+                    "chunks": 0, "last_seen": None, "confirmed": None})
             meeting = {"id": mid, "title": data.get("title", "Reunião"),
                        "created": time.time(), "participants": participants,
                        "transcript": [], "ata": []}
             with LOCK:
                 STATE["meetings"][mid] = meeting
+                known = {c["email"] for c in STATE["contacts"]}
+                for p in participants:
+                    if p["email"] and p["email"] not in known:
+                        STATE["contacts"].append({"name": p["name"],
+                                                   "surname": p["surname"],
+                                                   "email": p["email"]})
                 save_state(STATE)
             return self.send_body(meeting)
         if path.startswith("/api/chunk/"):
@@ -299,12 +335,27 @@ class Handler(BaseHTTPRequestHandler):
                     meeting["transcript"].append(
                         {"who": who, "text": data["text"], "at": time.time()})
                     auto_ata(meeting, who, data["text"])
+                elif data.get("type") == "confirm":
+                    p["confirmed"] = time.time()
                 elif data.get("type") == "decision":
                     last = meeting["transcript"][-1]["text"] if meeting["transcript"] else ""
                     meeting["ata"].append({"type": "decisao", "text": last or "Decisão marcada por " + who,
                                            "owner": who, "deadline": "", "at": time.time()})
                 save_state(STATE)
             return self.send_body({"ok": True})
+        if path.startswith("/api/regen/"):
+            mid = path.split("/")[-1]
+            data = self.read_json()
+            meeting = STATE["meetings"].get(mid)
+            if not meeting:
+                return self.send_body({"erro": "reunião não encontrada"}, code=404)
+            with LOCK:
+                for p in meeting["participants"]:
+                    if p["email"] == data.get("email"):
+                        p["token"] = secrets.token_urlsafe(16)
+                        p["confirmed"] = None
+                save_state(STATE)
+            return self.send_body(meeting)
         if path.startswith("/api/ata/"):
             mid = path.split("/")[-1]
             data = self.read_json()
@@ -346,6 +397,10 @@ def export_text(meeting):
         lines += [f"- {a['text']}" + (f" | {a['owner']}" if a["owner"] else "") +
                   (f" | prazo {a['deadline']}" if a["deadline"] else "")
                   for a in items] or ["- (nenhum)"]
+    lines += ["", "Confirmações da ata:"]
+    lines += [f"- {p['name']} {p['surname']}: " +
+              ("confirmou" if p.get("confirmed") else "não confirmou")
+              for p in meeting["participants"]]
     lines += ["", "Transcrição:"]
     lines += [f"{t['who']}: {t['text']}" for t in meeting["transcript"]]
     return "\n".join(lines) + "\n"
