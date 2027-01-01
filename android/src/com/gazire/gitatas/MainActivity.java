@@ -2,11 +2,16 @@ package com.gazire.gitatas;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.net.http.SslCertificate;
+import android.net.http.SslError;
 import android.os.Bundle;
 import android.view.View;
+import android.webkit.SslErrorHandler;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -16,6 +21,11 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 
 /** gitAtas Android: cada celular um microfone.
  *  Abre o gravador do computador da reuniao, identificado pelo QR pessoal.
@@ -23,6 +33,9 @@ import android.widget.TextView;
  *  ou digite o endereco do computador na primeira tela. */
 public class MainActivity extends Activity {
     private WebView web;
+    private String reuniao;
+    // pedidos que chegam enquanto a pergunta do certificado esta na tela
+    private final List<SslErrorHandler> esperando = new ArrayList<SslErrorHandler>();
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -84,7 +97,13 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
-        web.setWebViewClient(new WebViewClient());
+        reuniao = url;
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
+                conferirCertificado(handler, error);
+            }
+        });
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
@@ -97,6 +116,63 @@ public class MainActivity extends Activity {
         });
         setContentView(web);
         web.loadUrl(url);
+    }
+
+    /** O computador usa certificado proprio. Aceita so o que a pessoa confirmou,
+     *  so no endereco da reuniao, e avisa se ele mudar. */
+    private void conferirCertificado(SslErrorHandler handler, SslError error) {
+        Bundle estado = SslCertificate.saveState(error.getCertificate());
+        byte[] der = estado == null ? null : estado.getByteArray("x509-certificate");
+        final String endereco = Confianca.autoridade(reuniao);
+        if (der == null || endereco == null) {
+            handler.cancel();
+            return;
+        }
+        final SharedPreferences prefs = getSharedPreferences("gitatas", MODE_PRIVATE);
+        final String atual = Confianca.impressao(der);
+        int decisao = Confianca.decidir(prefs.getString("cert:" + endereco, null), atual,
+                error.getUrl(), reuniao);
+        if (decisao == Confianca.ACEITAR) {
+            handler.proceed();
+            return;
+        }
+        if (decisao == Confianca.RECUSAR) {
+            handler.cancel();
+            return;
+        }
+        esperando.add(handler);
+        if (esperando.size() > 1) return;
+        String aviso = decisao == Confianca.MUDOU
+                ? t("WARNING: the certificate of this computer changed.\n\n",
+                    "ATENCAO: o certificado deste computador mudou.\n\n")
+                : "";
+        new AlertDialog.Builder(this)
+                .setTitle(t("Trust the meeting computer?", "Confiar no computador da reuniao?"))
+                .setMessage(aviso + endereco + "\n\n"
+                        + t("Only accept if this is the computer of your meeting.",
+                            "So aceite se este for o computador da sua reuniao.")
+                        + "\n\nSHA-256: " + atual)
+                .setCancelable(false)
+                .setPositiveButton(t("Trust", "Confiar"), new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        prefs.edit().putString("cert:" + endereco, atual).apply();
+                        for (SslErrorHandler h : esperando) h.proceed();
+                        esperando.clear();
+                    }
+                })
+                .setNegativeButton(t("Cancel", "Cancelar"), new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        for (SslErrorHandler h : esperando) h.cancel();
+                        esperando.clear();
+                        Toast.makeText(MainActivity.this, t("Connection refused.",
+                                "Conexao recusada."), Toast.LENGTH_LONG).show();
+                    }
+                })
+                .show();
+    }
+
+    private static String t(String en, String pt) {
+        return "pt".equals(Locale.getDefault().getLanguage()) ? pt : en;
     }
 
     @Override

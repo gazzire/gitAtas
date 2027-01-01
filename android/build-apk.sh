@@ -11,8 +11,8 @@ echo "build-tools: $BUILD_TOOLS"
 echo "platform: $PLATFORM"
 
 rm -rf build && mkdir -p build/classes build/dex
-javac -source 8 -target 8 -bootclasspath "$ANDROID_JAR" \
-  -d build/classes src/com/gazire/gitatas/MainActivity.java
+javac -encoding utf8 -source 8 -target 8 -bootclasspath "$ANDROID_JAR" \
+  -d build/classes src/com/gazire/gitatas/*.java
 "$BUILD_TOOLS/d8" --lib "$ANDROID_JAR" --output build/dex \
   $(find build/classes -name '*.class')
 "$BUILD_TOOLS/aapt2" compile --dir res -o build/res.zip
