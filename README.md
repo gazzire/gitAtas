@@ -2,9 +2,9 @@
 
 ## [⬇ DOWNLOAD gitAtas](https://github.com/gazzire/gitAtas/archive/refs/heads/main.zip)
 
-One button: Windows EXE, Android APK and iPhone app are published in
-Releases. Until the installers land there, the working core is in this
-repository: `python3 gitatas.py`.
+One button downloads the working package now. Windows EXE, Android APK
+and iPhone app are being finalized and will replace this package in the
+same button.
 
 **Cada celular é um microfone. O computador é a ata.**
 
