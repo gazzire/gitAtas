@@ -63,6 +63,21 @@ def lan_ip():
     return "" if ip.startswith("127.") or ip == "0.0.0.0" else ip
 
 
+def save_chunk(folder, stem, body):
+    """Grava o pedaco sem nunca escrever por cima de outro diferente.
+    O mesmo pedaco reenviado nao duplica."""
+    path = os.path.join(folder, stem + ".webm")
+    n = 1
+    while os.path.exists(path):
+        with open(path, "rb") as f:
+            if f.read() == body:
+                return
+        n += 1
+        path = os.path.join(folder, f"{stem}~{n}.webm")
+    with open(path, "wb") as f:
+        f.write(body)
+
+
 def find_participant(token):
     for mid, meeting in STATE["meetings"].items():
         for p in meeting["participants"]:
@@ -249,20 +264,21 @@ fetch('/api/who/'+token).then(r=>r.json()).then(p=>{
  document.getElementById('who').textContent=p.name+' '+p.surname+' | '+p.meeting;
 });
 function status(t){document.getElementById('status').textContent=t}
-async function sendChunk(blob,n){
+async function sendChunk(blob,n,rec){
  try{
-  const r=await fetch('/api/chunk/'+token+'?seq='+n,{method:'POST',body:blob});
+  const r=await fetch('/api/chunk/'+token+'?rec='+rec+'&seq='+n,{method:'POST',body:blob});
   if(!r.ok)throw 0;status('Gravando e enviando. Pedaço '+n+' confirmado.');
- }catch(e){queue.push([blob,n]);status('Sem rede: guardando no celular, envio quando voltar.')}
+ }catch(e){queue.push([blob,n,rec]);status('Sem rede: guardando no celular, envio quando voltar.')}
 }
-setInterval(async()=>{const q=queue;queue=[];for(const [b,n] of q)await sendChunk(b,n)},5000);
+setInterval(async()=>{const q=queue;queue=[];for(const [b,n,r] of q)await sendChunk(b,n,r)},5000);
 async function toggle(){
  const btn=document.getElementById('rec');
  if(recorder&&recorder.state==='recording'){recorder.stop();btn.textContent='● GRAVAR';btn.classList.remove('on');
   if(recognition)recognition.stop();status('Gravação encerrada neste celular.');return}
  stream=await navigator.mediaDevices.getUserMedia({audio:true});
  recorder=new MediaRecorder(stream);
- recorder.ondataavailable=e=>{if(e.data.size)sendChunk(e.data,++seq)};
+ const rec=Date.now();
+ recorder.ondataavailable=e=>{if(e.data.size)sendChunk(e.data,++seq,rec)};
  recorder.start(5000);
  btn.textContent='■ ENCERRAR';btn.classList.add('on');status('Gravando. Pode apagar a tela e deixar o celular na mesa.');
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -443,19 +459,20 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_body(meeting)
         if path.startswith("/api/chunk/"):
             token = unquote(path.split("/")[-1])
-            seq = parse_qs(parsed.query).get("seq", ["0"])[0]
+            query = parse_qs(parsed.query)
+            seq = query.get("seq", ["0"])[0]
+            rec = query.get("rec", [""])[0]
+            rec = rec if rec.isdigit() else ""
             mid, meeting, p = find_participant(token)
             if not p:
                 return self.send_body({"erro": "QR inválido"}, code=404)
             body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
             folder = os.path.join(DATA, mid, token)
             os.makedirs(folder, exist_ok=True)
-            dest = os.path.join(folder, f"{int(seq):06d}.webm")
-            if not os.path.exists(dest):
-                with open(dest, "wb") as f:
-                    f.write(body)
             with LOCK:
-                p["chunks"] = max(p["chunks"], int(seq))
+                stem = (rec + "-" if rec else "") + f"{int(seq):06d}"
+                save_chunk(folder, stem, body)
+                p["chunks"] = sum(n.endswith(".webm") for n in os.listdir(folder))
                 p["last_seen"] = time.time()
                 save_state(STATE)
             return self.send_body({"ok": True, "seq": int(seq)})
