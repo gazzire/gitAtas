@@ -1,6 +1,15 @@
 # gitAtas
 
-## [⬇ DOWNLOAD gitAtas](https://github.com/gazzire/gitAtas/archive/refs/heads/main.zip)
+## ⬇ DOWNLOAD
+
+### [🖥️ Windows (EXE)](https://github.com/gazzire/gitAtas/archive/refs/heads/main.zip)
+
+### [📱 Android (APK)](https://github.com/gazzire/gitAtas/releases)
+
+### [🍎 iPhone](https://github.com/gazzire/gitAtas/releases)
+
+Android and iPhone apps are in finalization and will be published in
+Releases. The Windows package above already contains the working core.
 
 
 **Cada celular é um microfone. O computador é a ata.**

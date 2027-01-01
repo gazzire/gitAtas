@@ -10,7 +10,10 @@ Sem dependências, só Python 3 padrão. O Claude só finaliza as partes
 abaixo.
 
 Finalizar em partes reais, uma parte por pedido de fusão, sem quebrar o
-núcleo e sem adicionar dependência paga:
+núcleo e sem adicionar dependência paga. Publicar os três downloads em
+Releases com estes nomes: `gitAtas.exe` (Windows), `gitAtas.apk`
+(Android) e o aplicativo iPhone. Os botões de download já estão no
+README.
 
 ## Parte 1: transcrição local no computador
 
