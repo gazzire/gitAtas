@@ -92,7 +92,8 @@ próprio computador. Pela rede, o celular alcança apenas o gravador do seu QR.
 
 A transcrição ao vivo usa o reconhecimento de voz do navegador do celular,
 quando ele oferece. O áudio em pedaços é sempre gravado e guardado no
-computador, com ou sem transcrição. Frase com "fica decidido" vira decisão
+computador, com ou sem transcrição. Se o celular recarregar a página, a nova
+gravação é guardada à parte, sem apagar a anterior. Frase com "fica decidido" vira decisão
 na ata e frase com "eu faço" vira tarefa do dono da voz. Itens também podem
 ser adicionados à mão no painel. A ata exporta em texto e Word.
 
