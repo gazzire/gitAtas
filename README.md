@@ -87,6 +87,9 @@ O certificado é próprio, gerado na primeira vez. O celular mostra um aviso
 de segurança na primeira entrada: avance para continuar. Os dados ficam na
 pasta `gitatas-dados`, ao lado do programa.
 
+O painel, o histórico, os contatos, as exportações e o áudio só abrem no
+próprio computador. Pela rede, o celular alcança apenas o gravador do seu QR.
+
 A transcrição ao vivo usa o reconhecimento de voz do navegador do celular,
 quando ele oferece. O áudio em pedaços é sempre gravado e guardado no
 computador, com ou sem transcrição. Frase com "fica decidido" vira decisão
