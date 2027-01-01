@@ -22,11 +22,11 @@ local e grátis (Whisper ou equivalente), em português do Brasil, ligando
 cada trecho ao dono da voz e à hora. O reconhecimento do navegador continua
 como prévia ao vivo. Sem internet e sem chave paga.
 
-## Parte 2: ata em PDF e envio por e-mail
+## Parte 2: ata em PDF e envio por e-mail (feita)
 
-Exportar a ata em PDF formatado e enviar ata e tarefas para o e-mail de
-cada participante, com configuração simples do remetente. Nada é enviado
-sem o organizador apertar o botão de enviar.
+PDF e envio por e-mail ja funcionam no nucleo: botao no painel, PDF
+anexado, SMTP por variaveis de ambiente GITATAS_SMTP e companhia. Sem
+SMTP configurado, o aplicativo diz que nao enviou, sem fingir.
 
 ## Fabrica automatica do EXE e do APK
 
@@ -44,11 +44,13 @@ mesmo com a tela apagada, guarda a cópia completa e envia os pedaços
 numerados por Wi-Fi para o computador. Botões: gravar, silenciar e "isso
 foi decisão". Provar no Android e no iPhone reais.
 
-## Parte 4: testes
+## Parte 4: testes (feita)
 
-Testes automatizados do núcleo: criar reunião, QR pessoal, envio de pedaço
-numerado, decisão e tarefa automáticas pela fala, exportação da ata.
-Rodar em integração contínua a cada pedido de fusão.
+Testes em `testes/test_gitatas.py`, fluxo completo, rodando na fabrica.
+Icones: gerar `gitatas.ico` e `android/res/mipmap-xxxhdpi/ic_launcher.png`
+a partir do icone do aplicativo (celular como microfone, onda virando
+linhas de documento com visto vermelho, fundo escuro); a integracao da
+Muse nao sobe arquivo binario.
 
 ## Parte 5: EXE do computador
 
