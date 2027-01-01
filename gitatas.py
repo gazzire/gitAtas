@@ -53,7 +53,7 @@ def find_participant(token):
     return None, None, None
 
 
-PANEL = r"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+PANEL = r"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>gitAtas</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -76,8 +76,8 @@ a{color:#9cf}
 #teleprompter:fullscreen{max-height:none;height:100%}
 #teleprompter:fullscreen .fala{font-size:52px}
 </style></head><body><main>
-<p style="text-align:right"><button id="langBtn" onclick="toggleLang()">English</button></p>
-<h1>gitAtas</h1><p class="sub" id="slogan">Cada celular é um microfone. O computador é a ata.</p>
+<p style="text-align:right"><button id="langBtn" onclick="toggleLang()">Português</button></p>
+<h1>gitAtas</h1><p class="sub" id="slogan">Every phone is a microphone. The computer is the minutes.</p>
 
 <section class="card"><h2>Reuniões anteriores</h2><div id="history">Carregando...</div></section>
 <section class="card"><h2>Nova reunião</h2>
@@ -101,11 +101,11 @@ a{color:#9cf}
 <input id="ataOwner" placeholder="Responsável">
 <input id="ataDeadline" placeholder="Prazo">
 <button onclick="addAta()">Adicionar</button></div>
-<p><a id="bigDownload" href="#" style="display:block;text-align:center;background:#d33;color:#fff;font-size:26px;font-weight:800;padding:22px;border-radius:16px;text-decoration:none">⬇ BAIXAR A ATA</a></p>
+<p><a id="bigDownload" href="#" style="display:block;text-align:center;background:#d33;color:#fff;font-size:26px;font-weight:800;padding:22px;border-radius:16px;text-decoration:none">⬇ DOWNLOAD THE MINUTES</a></p>
 <p id="exports"></p>
 </section>
 <script>
-let meetingId=null,lang='pt';
+let meetingId=null,lang='en';
 const L={en:{slogan:'Every phone is a microphone. The computer is the minutes.',
  bigDownload:'⬇ DOWNLOAD THE MINUTES',langBtn:'Português'},
  pt:{slogan:'Cada celular é um microfone. O computador é a ata.',

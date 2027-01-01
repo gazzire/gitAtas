@@ -1,6 +1,6 @@
 # gitAtas
 
-## [⬇ BAIXAR O gitAtas](https://github.com/gazzire/gitAtas/archive/refs/heads/main.zip)
+## [⬇ DOWNLOAD gitAtas](https://github.com/gazzire/gitAtas/archive/refs/heads/main.zip)
 
 
 **Cada celular é um microfone. O computador é a ata.**
