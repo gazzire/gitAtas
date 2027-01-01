@@ -2,6 +2,7 @@
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -23,6 +24,16 @@ class Apk(unittest.TestCase):
     def test_a_fabrica_compila_todas_as_classes(self):
         with open(os.path.join(ANDROID, "build-apk.sh"), encoding="utf-8") as f:
             self.assertIn("src/com/gazire/gitatas/*.java", f.read())
+
+    def test_gravador_avisa_o_aplicativo_para_seguir_com_a_tela_apagada(self):
+        sys.path.insert(0, os.path.join(AQUI, ".."))
+        import gitatas
+        self.assertIn("gitAtasApp.gravando(true)", gitatas.PHONE)
+        self.assertIn("gitAtasApp.gravando(false)", gitatas.PHONE)
+        with open(os.path.join(ANDROID, "AndroidManifest.xml"), encoding="utf-8") as f:
+            manifesto = f.read()
+        self.assertIn(".GravacaoService", manifesto)
+        self.assertIn('android:foregroundServiceType="microphone"', manifesto)
 
 
 if __name__ == "__main__":

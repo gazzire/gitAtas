@@ -4,14 +4,17 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.net.http.SslCertificate;
 import android.net.http.SslError;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.webkit.SslErrorHandler;
+import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -34,6 +37,7 @@ import java.util.Locale;
 public class MainActivity extends Activity {
     private WebView web;
     private String reuniao;
+    private boolean gravando;
     // pedidos que chegam enquanto a pergunta do certificado esta na tela
     private final List<SslErrorHandler> esperando = new ArrayList<SslErrorHandler>();
 
@@ -45,6 +49,10 @@ public class MainActivity extends Activity {
             requestPermissions(new String[]{
                     Manifest.permission.RECORD_AUDIO,
                     Manifest.permission.CAMERA}, 1);
+        } else if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 2);
         }
         String url = null;
         Uri data = getIntent() != null ? getIntent().getData() : null;
@@ -97,6 +105,9 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
+        web.addJavascriptInterface(new Ponte(), "gitAtasApp");
+        // com a tela apagada a pagina continua com prioridade
+        web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
         reuniao = url;
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -171,13 +182,36 @@ public class MainActivity extends Activity {
                 .show();
     }
 
+    /** A pagina do gravador avisa quando comeca e quando para. */
+    private class Ponte {
+        @JavascriptInterface
+        public void gravando(boolean ligado) {
+            gravando = ligado;
+            Intent servico = new Intent(MainActivity.this, GravacaoService.class);
+            if (!ligado) {
+                stopService(servico);
+            } else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                    == PackageManager.PERMISSION_GRANTED) {
+                startForegroundService(servico);
+            }
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        stopService(new Intent(this, GravacaoService.class));
+        super.onDestroy();
+    }
+
     private static String t(String en, String pt) {
         return "pt".equals(Locale.getDefault().getLanguage()) ? pt : en;
     }
 
     @Override
     public void onBackPressed() {
-        if (web != null && web.canGoBack()) web.goBack();
+        // gravando, o botao voltar so esconde o aplicativo
+        if (gravando) moveTaskToBack(true);
+        else if (web != null && web.canGoBack()) web.goBack();
         else super.onBackPressed();
     }
 }

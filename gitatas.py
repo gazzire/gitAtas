@@ -282,12 +282,14 @@ setInterval(async()=>{const q=queue;queue=[];for(const [b,n,r] of q)await sendCh
 async function toggle(){
  const btn=document.getElementById('rec');
  if(recorder&&recorder.state==='recording'){recorder.stop();btn.textContent='● GRAVAR';btn.classList.remove('on');
-  if(recognition)recognition.stop();status('Gravação encerrada neste celular.');return}
+  if(recognition)recognition.stop();status('Gravação encerrada neste celular.');
+  if(window.gitAtasApp)gitAtasApp.gravando(false);return}
  stream=await navigator.mediaDevices.getUserMedia({audio:true});
  recorder=new MediaRecorder(stream);
  const rec=Date.now();
  recorder.ondataavailable=e=>{if(e.data.size)sendChunk(e.data,++seq,rec)};
  recorder.start(5000);
+ if(window.gitAtasApp)gitAtasApp.gravando(true);
  btn.textContent='■ ENCERRAR';btn.classList.add('on');status('Gravando. Pode apagar a tela e deixar o celular na mesa.');
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(SR){recognition=new SR();recognition.lang='pt-BR';recognition.continuous=true;recognition.interimResults=true;
