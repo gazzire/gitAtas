@@ -76,7 +76,8 @@ a{color:#9cf}
 #teleprompter:fullscreen{max-height:none;height:100%}
 #teleprompter:fullscreen .fala{font-size:52px}
 </style></head><body><main>
-<h1>gitAtas</h1><p class="sub">Cada celular é um microfone. O computador é a ata.</p>
+<p style="text-align:right"><button id="langBtn" onclick="toggleLang()">English</button></p>
+<h1>gitAtas</h1><p class="sub" id="slogan">Cada celular é um microfone. O computador é a ata.</p>
 
 <section class="card"><h2>Reuniões anteriores</h2><div id="history">Carregando...</div></section>
 <section class="card"><h2>Nova reunião</h2>
@@ -100,10 +101,18 @@ a{color:#9cf}
 <input id="ataOwner" placeholder="Responsável">
 <input id="ataDeadline" placeholder="Prazo">
 <button onclick="addAta()">Adicionar</button></div>
+<p><a id="bigDownload" href="#" style="display:block;text-align:center;background:#d33;color:#fff;font-size:26px;font-weight:800;padding:22px;border-radius:16px;text-decoration:none">⬇ BAIXAR A ATA</a></p>
 <p id="exports"></p>
 </section>
 <script>
-let meetingId=null;
+let meetingId=null,lang='pt';
+const L={en:{slogan:'Every phone is a microphone. The computer is the minutes.',
+ bigDownload:'⬇ DOWNLOAD THE MINUTES',langBtn:'Português'},
+ pt:{slogan:'Cada celular é um microfone. O computador é a ata.',
+ bigDownload:'⬇ BAIXAR A ATA',langBtn:'English'}};
+function toggleLang(){lang=lang==='pt'?'en':'pt';
+ for(const id in L[lang]){const el=document.getElementById(id);if(el)el.textContent=L[lang][id]}
+ document.documentElement.lang=lang==='pt'?'pt-BR':'en';}
 function addPerson(){
  const d=document.createElement('div');d.className='row';d.style.marginTop='8px';
  d.innerHTML='<input class="pn" placeholder="Nome"><input class="ps" placeholder="Sobrenome"><input class="pe" placeholder="E-mail">';
@@ -121,6 +130,8 @@ function useContact(i){const p=window._contacts[i];addPerson();const rows=docume
  r.querySelector('.pn').value=p.name;r.querySelector('.ps').value=p.surname;r.querySelector('.pe').value=p.email}
 async function openMeeting(id){meetingId=id;const m=await (await fetch('/api/meetings/'+id)).json();
  document.getElementById('meetingCard').style.display='block';document.getElementById('mTitle').textContent=m.title;renderQrs(m);
+ document.getElementById('bigDownload').href='/api/export/'+meetingId+'.doc';
+ document.getElementById('bigDownload').href='/api/export/'+id+'.doc';
  document.getElementById('exports').innerHTML='<a href="/api/export/'+id+'.md">Baixar ata (texto)</a> | <a href="/api/export/'+id+'.doc">Baixar ata (Word)</a>';
  poll();setInterval(poll,2000)}
 async function regen(email){const m=await (await fetch('/api/regen/'+meetingId,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email})})).json();
