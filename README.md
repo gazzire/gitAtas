@@ -1,4 +1,4 @@
-![gitAtas](capa-gitatas-forte.gif)
+![gitAtas](capa-gitatas-grande.gif)
 
 # gitAtas
 
